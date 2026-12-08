@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NBT App Installer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- English is the source language of this page; app.js (TEXTS) words it in Ukrainian and Russian. -->
+<header>
+  <h1>NBT App Installer</h1>
+  <span id="target" class="target" hidden title="The target is the running emulator, not a car. Steps it cannot do are marked.">emulator</span>
+  <span id="busy" class="busy" hidden></span>
+  <span id="lang" class="lang" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="uk">UK</button><button data-lang="ru">RU</button></span>
+</header>
+<div id="banner" class="banner" hidden><span id="banner-text"></span><button id="banner-x" title="close">×</button></div>
+<div id="code" class="code" hidden>Pairing code <b id="code-num"></b><br><small>Press Approve on iDrive only if it shows the same code.</small></div>
+
+<div class="wizard">
+  <nav><ol id="steps"></ol></nav>
+
+  <main>
+    <section id="step">
+      <p class="hint" id="step-n"></p>
+      <h2 id="step-title"></h2>
+      <ol id="step-todo" class="todo"></ol>
+
+      <!-- forms: the step says which one it needs -->
+      <div id="form-ssh" data-form="ssh" class="form row" hidden>
+        <label>Address <input id="ssh-host" size="15"></label>
+        <label>User <input id="ssh-user" size="6"></label>
+        <label>Password <input id="ssh-pass" type="password" size="10" placeholder="(unchanged)"></label>
+        <button id="ssh-save" class="quiet">Save</button>
+      </div>
+      <div id="form-apps" data-form="apps" class="form" hidden>
+        <p id="paired" class="hint"></p>
+        <div class="row">
+          <button id="refresh">Read installed apps</button>
+          <button id="unpair" class="quiet">Forget this car</button>
+        </div>
+        <div class="scroll">
+          <table id="apps" class="grid"><thead><tr><th>App</th><th>Here</th><th>On the car</th><th>Backups</th><th>State</th><th></th></tr></thead><tbody></tbody></table>
+        </div>
+        <p class="hint">Through App Installer every change waits for an Approve on iDrive, and the previous version stays for "Roll back". The "SSH: ..." buttons write directly, with a backup in ~/nbt-backup/car-plugins.</p>
+      </div>
+
+      <div class="row" id="step-actions"></div>
+      <progress id="prog" max="100" value="0" hidden></progress>
+      <div id="step-result" class="result"></div>
+
+      <div class="row nav-buttons">
+        <button id="back" class="quiet">← Back</button>
+        <button id="check">Check</button>
+        <button id="next">Next →</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Log</h2>
+      <pre id="log"></pre>
+    </section>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

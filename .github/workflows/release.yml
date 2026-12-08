@@ -1,0 +1,72 @@
+# A tag v* builds the installer for Windows, macOS (Apple silicon and Intel) and Linux with PyInstaller and
+# attaches the files to the GitHub release of that tag. The names do not carry the version, so
+# https://github.com/nbte-online/nbte-installer/releases/latest/download/<name> always gives the newest one.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, asset: nbte-installer-windows.zip }
+          - { os: macos-latest, asset: nbte-installer-macos-arm64.zip }
+          - { os: macos-15-intel, asset: nbte-installer-macos-x64.zip }
+          - { os: ubuntu-22.04, asset: nbte-installer-linux-x64.tar.gz }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build
+        shell: bash
+        run: |
+          python -m pip install -r requirements.txt pyinstaller
+          python -m PyInstaller --onefile --name nbte-installer --add-data "web${{ runner.os == 'Windows' && ';' || ':' }}web" nbt_web.py
+      - name: Smoke test
+        shell: bash
+        run: |
+          ./dist/nbte-installer --help > /dev/null
+      - name: Pack
+        shell: bash
+        run: |
+          mkdir pkg
+          cp dist/nbte-installer* README.md README.uk.md LICENSE.md pkg/
+          cd pkg
+          case "${{ matrix.asset }}" in
+            *.zip) if [ "$RUNNER_OS" = Windows ]; then 7z a "../${{ matrix.asset }}" . > /dev/null; else zip -q -r "../${{ matrix.asset }}" .; fi ;;
+            *.tar.gz) tar czf "../${{ matrix.asset }}" . ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+
+  release:
+    needs: build
+    if: always() && startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          (cd out && sha256sum * > SHA256SUMS.txt)
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" \
+              --notes "Download the file for your system, unpack it and run nbte-installer. See README."
+          gh release upload "$GITHUB_REF_NAME" out/* -R "$GITHUB_REPOSITORY" --clobber

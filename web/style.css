@@ -1,0 +1,105 @@
+/* NBT App Installer (local) - iDrive ID6 look, same palette as nbte.online (cloud/web-src) */
+:root { color-scheme: dark; --bg: #050607; --fg: #F2F2F2; --mute: #A39C8E; --sand: #CFC6B4; --text2: #D8CFBD; --line: rgba(255,255,255,.08);
+  --ok: #7FCFA2; --bad: #F0A69B; --acc: #1E8FFF; --warn: #F7DDA8; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font: 15px/1.5 Roboto, "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--fg);
+  background: radial-gradient(ellipse 420px 800px at 0% 460px, rgba(205,190,160,.18), rgba(205,190,160,0) 70%), linear-gradient(180deg, #000, #060708 60%, #0B0B0A) fixed; }
+a { color: #7FBFFF; } a:hover { color: #B8DCFF; }
+
+/* a hidden block stays hidden even where a class gives it a display of its own (.row, .banner, .lang) */
+[hidden] { display: none !important; }
+header { display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: linear-gradient(180deg, #17181A, #0B0C0D); border-bottom: 1px solid #000; }
+/* language switcher: one segmented control at the right end of the header */
+.lang { display: flex; margin-left: auto; border: 1px solid #4A4D52; border-radius: 2px; overflow: hidden; }
+.lang button { min-height: 28px; padding: 0 10px; border: 0; border-radius: 0; background: none; color: var(--mute); font-size: 13px; font-weight: 400; }
+.lang button:hover { color: #fff; }
+.lang button.on { background: linear-gradient(180deg, #2C8DF0, #1462C2); color: #fff; }
+h1 { font-size: 22px; font-weight: 500; margin: 0; letter-spacing: -.01em; }
+h2 { font-size: 26px; font-weight: 400; margin: 0 0 8px; color: var(--sand); letter-spacing: -.01em; }
+h3 { font-size: 17px; font-weight: 400; margin: 16px 0 6px; color: var(--sand); }
+main { max-width: 1000px; margin: 0 auto; padding: 8px 20px 40px; }
+section { padding: 18px 0; border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, rgba(170,160,140,0), rgba(190,180,158,.6) 22%, rgba(170,160,140,.12) 75%, rgba(170,160,140,0)) 1; }
+.hint { color: var(--mute); margin: 4px 0 8px; }
+.mute { color: var(--mute); }
+.mono, pre { font-family: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace; font-size: 13px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0; }
+label { display: inline-flex; align-items: center; gap: 8px; color: var(--text2); }
+
+input, select { font: inherit; min-height: 40px; padding: 0 12px; border: 1px solid #4A4D52; border-radius: 2px; background: #0E0F10; color: #fff; }
+input:focus, select:focus { outline: none; border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc), 0 0 12px rgba(30,143,255,.4); }
+select option { background: #1C1D20; }
+button { font: inherit; min-height: 40px; padding: 0 18px; border-radius: 2px; border: 1px solid #4AA5FF; background: linear-gradient(180deg, #2C8DF0, #1462C2);
+  color: #fff; font-weight: 500; cursor: pointer; }
+button:hover { border-color: #9ACBFF; }
+button.quiet, td button { border-color: #4A4D52; background: linear-gradient(180deg, #35373B, #202225); color: #F2F2F2; font-weight: 400; }
+button.quiet:hover, td button:hover { border-color: #7A7E85; color: #fff; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+td button { min-height: 32px; padding: 0 10px; font-size: 13px; }
+/* app row actions: same width per row (3 App Installer buttons, then 2 SSH buttons), aligned in every row */
+.acts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; min-width: 330px; }
+.acts button { grid-column: span 2; width: 100%; white-space: nowrap; }
+.acts button:nth-child(n+4) { grid-column: span 3; }
+
+/* a wide table scrolls inside its block instead of pushing the page wider */
+.scroll { overflow-x: auto; }
+/* tables as iDrive lists */
+.grid { border-collapse: collapse; width: 100%; margin: 10px 0; }
+.grid th, .grid td { text-align: left; padding: 10px 10px; border-top: 1px solid var(--line); vertical-align: top; }
+.grid th { color: var(--sand); font-weight: 400; font-size: 14px; border-top: 0;
+  background: linear-gradient(180deg, #313337, #232528); }
+.grid tbody tr { position: relative; }
+/* one highlight for the whole row (a gradient per cell would start again in every column); group headings have none */
+.grid tbody tr:not(.group):hover { background: linear-gradient(90deg, rgba(30,143,255,.14), rgba(30,143,255,.03)); }
+.grid tbody tr:not(.group):hover td:first-child { box-shadow: inset 3px 0 0 #2B95FF; }
+tr.group td { font-weight: 400; font-size: 17px; padding-top: 14px; color: var(--sand); border-top: 0; border-bottom: 1px solid rgba(190,180,158,.4); }
+
+.ok { color: var(--ok); font-weight: 500; }
+.bad { color: var(--bad); }
+.busy { color: var(--acc); }
+
+.banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 24px; font-weight: 500;
+  background: linear-gradient(90deg, #1A2230, #0E1218 70%); box-shadow: inset 4px 0 0 var(--acc); }
+.banner.error { background: linear-gradient(90deg, #2A1512, #150C0C 70%); box-shadow: inset 4px 0 0 var(--bad); }
+.banner.reboot, .banner.ok { background: linear-gradient(90deg, #12291C, #0C1510 70%); box-shadow: inset 4px 0 0 var(--ok); }
+.banner button { min-height: 0; background: transparent; color: inherit; border: 0; font-size: 20px; padding: 0 6px; }
+
+.code { text-align: center; padding: 16px; font-size: 16px; color: #E3D3B0;
+  background: linear-gradient(90deg, #2A2112, #15120C 70%); border-bottom: 1px solid #5C4722; box-shadow: inset 4px 0 0 #E3A948; }
+.code b { display: inline-block; margin: 6px 0; padding: 4px 16px; font: 500 34px ui-monospace, "JetBrains Mono", Menlo, monospace; letter-spacing: .1em;
+  color: var(--warn); background: #0B0907; border: 1px solid #5C4722; }
+
+pre#log { max-height: 320px; overflow: auto; margin: 0; padding: 12px; color: var(--text2); white-space: pre-wrap;
+  background: #0B0C0D; border: 1px solid #000; box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
+progress { width: 100%; accent-color: var(--acc); }
+ol.hint { padding-left: 22px; line-height: 1.7; }
+
+/* wizard: steps on the left (iDrive list with blue focus bar), one step on the right (tile) */
+.wizard { display: flex; gap: 24px; align-items: flex-start; padding: 20px 24px; }
+.wizard nav { flex: 0 0 17em; position: sticky; top: 12px; background: linear-gradient(180deg, #2B2D30, #141517); border: 1px solid #000; }
+.wizard nav ol { list-style: none; margin: 0; padding: 0; }
+.wizard nav li { position: relative; padding: 11px 14px 11px 18px; cursor: pointer; line-height: 1.3; color: var(--text2); border-top: 1px solid var(--line); }
+.wizard nav li:first-child { border-top: 0; }
+.wizard nav li:hover { background: rgba(255,255,255,.04); color: #fff; }
+.wizard nav li.cur { color: #fff; background: linear-gradient(90deg, rgba(30,143,255,.18), rgba(30,143,255,0)); }
+.wizard nav li.cur::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 4px; border-radius: 2px; background: #2B95FF; box-shadow: 0 0 10px 2px rgba(30,143,255,.65); }
+.wizard nav .mark { display: inline-block; width: 1.4em; text-align: center; color: var(--acc); }
+.wizard main { flex: 1; min-width: 0; margin: 0; padding: 0; }
+.wizard main > section:first-child { padding: 18px 22px; background: linear-gradient(180deg, #3C3E42 0%, #2B2D30 40%, #141517 100%); border: 1px solid #000;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07); }
+ol.todo { line-height: 1.65; padding-left: 1.4em; color: var(--text2); }
+ol.todo li { margin: .3em 0; }
+.form { margin: .8em 0; }
+.result { margin: .8em 0; padding: .7em .9em; background: #0B0C0D; border: 1px solid #000; font-family: ui-monospace, monospace; font-size: 13px; white-space: pre-wrap; color: var(--text2); }
+.result:empty { display: none; }
+.result.ok { box-shadow: inset 4px 0 0 var(--ok); color: #CFE8D9; font-weight: 400; }
+.result.bad { box-shadow: inset 4px 0 0 var(--bad); color: var(--bad); }
+.nav-buttons { margin-top: 1.2em; border-top: 1px solid var(--line); padding-top: 1em; }
+.nav-buttons #next { margin-left: auto; }
+/* a narrow window (the frame inside the emulator page): tighter table cells, so the table fits without scrolling */
+@media (max-width: 1100px) { .grid th, .grid td { padding: 10px 6px; } .acts { min-width: 290px; } td button { padding: 0 6px; } }
+@media (max-width: 800px) { .wizard { flex-direction: column; align-items: stretch; padding: 14px; } .wizard nav { position: static; flex: none; width: 100%; } }
+
+/* the target is the emulator: its badge, and the steps it cannot do */
+.target { padding: 2px 10px; border: 1px solid var(--warn); border-radius: 2px; color: var(--warn); font-size: 13px; }
+#step.off .todo { opacity: .45; }

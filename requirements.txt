@@ -1,0 +1,2 @@
+# NBT Evo sshd is OpenSSH 5.2: host key ssh-rsa (SHA-1) only. paramiko 5 dropped ssh-rsa -> "no acceptable host key".
+paramiko>=3.4,<5
