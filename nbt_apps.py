@@ -22,7 +22,7 @@ def app_folder(app):
     return "apps-menu" if app == "Apps" else app.lower()
 
 
-OURS = ("Apps", "Deck", "RCDash", "HeroSwap", "RCBridge", "NetLink", "Weather", "UiLab", "PlayNav")     # built in this repo; the rest of packages is third-party
+OURS = ("Apps", "Deck", "RCDash", "HeroSwap", "RCBridge", "NetLink", "Weather", "UiLab", "PlayNav", "HudTach")     # built in this repo; the rest of packages is third-party
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,30}$")
 
 
@@ -105,6 +105,7 @@ def parse_info(text):
 # ---- rows ------------------------------------------------------------------------------------------------------
 NOT_INSTALLED, UP_TO_DATE, UPDATE, CAR_ONLY, UNKNOWN = "not installed", "up to date", "update", "on car only", "?"
 INSTALLED, REMOVED = "installed", "removed (backup)"
+IN_DEVELOPMENT = "in development"                            # nbtapp.ini development=yes: not offered for install
 NEWER = "newer on car"                                       # the car has a later SemVer than the catalog: no update offered
 
 
@@ -124,10 +125,11 @@ def merge(cat, installed, show_all=False, env=None):
         c = cat.get(n)
         i = installed.get(n) if installed is not None else None
         gone = bool(i and i.get("gone"))
+        dev = bool(c and (c.get("meta") or {}).get("development"))
         if installed is None:
-            state = UNKNOWN
+            state = IN_DEVELOPMENT if dev else UNKNOWN
         elif i is None:
-            state = NOT_INSTALLED
+            state = IN_DEVELOPMENT if dev else NOT_INSTALLED
         elif gone:
             state = REMOVED
         elif c is None:
@@ -145,7 +147,7 @@ def merge(cat, installed, show_all=False, env=None):
             "car": ("" if i is None or gone else (i["version"] or "(no version)")),
             "backups": 0 if i is None else i["backups"],
             "state": state,
-            "can_install": c is not None,
+            "can_install": c is not None and not dev,
             "can_remove": i is not None and not gone and n != "Deck",       # the installer does not remove itself over itself
             "can_rollback": i is not None and i["backups"] > 0,
             "needs": nbt_eco.describe(n, cat, installed or {}, env),

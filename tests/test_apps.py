@@ -161,6 +161,19 @@ class CatalogTest(unittest.TestCase):
         self.assertIn("OtherApp", {r["name"] for r in nbt_apps.merge(cat, inst, show_all=True)})
         self.assertTrue(all(r["state"] == nbt_apps.UNKNOWN for r in nbt_apps.merge(cat, None)))
 
+    def test_development_app_is_shown_but_not_installable(self):
+        cat = {"PlayNav": {"dir": "p", "version": "dev", "title": "CarPlay Hints",
+                           "meta": {"provides": ["carplay-hints"], "requires": [], "optional": [],
+                                    "development": True}}}
+        _, inst = nbt_apps.parse_info("deck 1.0.0\n")            # connected, PlayNav not on the car
+        row = {r["name"]: r for r in nbt_apps.merge(cat, inst)}["PlayNav"]
+        self.assertEqual(row["state"], nbt_apps.IN_DEVELOPMENT)
+        self.assertFalse(row["can_install"])
+        # before a connection it still reads as in development, not the plain "?"
+        row_none = {r["name"]: r for r in nbt_apps.merge(cat, None)}["PlayNav"]
+        self.assertEqual(row_none["state"], nbt_apps.IN_DEVELOPMENT)
+        self.assertFalse(row_none["can_install"])
+
 
 class SshBootstrapTest(unittest.TestCase):
     def setUp(self):

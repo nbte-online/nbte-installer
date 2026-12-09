@@ -53,7 +53,8 @@ def parse(text):
         k, v = line.split("=", 1)
         kv[k.strip()] = v.strip()
     meta = {"title": kv.get("title", ""), "summary": kv.get("summary", ""), "summary_uk": kv.get("summary_uk", ""),
-            "summary_ru": kv.get("summary_ru", "")}
+            "summary_ru": kv.get("summary_ru", ""),
+            "development": kv.get("development", "").strip().lower() in ("1", "yes", "true", "on")}
     for k in ("provides", "requires", "optional"):
         items = _list(kv.get(k))
         bad = [i for i in items if not (_CAP.match(i) or (k != "provides" and _REQ_APP.match(i)))]

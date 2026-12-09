@@ -45,6 +45,7 @@ const TEXTS = {
         "installed": "встановлено",
         "removed (backup)": "видалено (є бекап)",
         "newer on car": "на авто новіша",
+        "in development": "у розробці",
         "The target is the emulator, not a car.": "Ціль — емулятор, не авто.",
         "Before writing to the car: engine running or a charger on the battery; keep the ignition on while it writes.": "Перед записом в авто: двигун працює або на АКБ зарядка, не вимикай запалювання, поки йде запис.",
         "Install {what} over SSH to {host}": "Встановити {what} через SSH на {host}",
@@ -103,6 +104,7 @@ const TEXTS = {
         "installed": "установлено",
         "removed (backup)": "удалено (есть бэкап)",
         "newer on car": "на авто новее",
+        "in development": "в разработке",
         "The target is the emulator, not a car.": "Цель — эмулятор, не авто.",
         "Before writing to the car: engine running or a charger on the battery; keep the ignition on while it writes.": "Перед записью в авто: двигатель работает или на АКБ зарядка, не выключай зажигание, пока идёт запись.",
         "Install {what} over SSH to {host}": "Установить {what} через SSH на {host}",
@@ -170,7 +172,7 @@ function setLang(code) {
 const stateText = (state) => ({
     "not installed": t("not installed"), "up to date": t("up to date"), "update": t("update available"),
     "on car only": t("on car only"), "installed": t("installed"), "removed (backup)": t("removed (backup)"),
-    "newer on car": t("newer on car"),
+    "newer on car": t("newer on car"), "in development": t("in development"),
 }[state] || state);
 
 async function api(path, body) {
