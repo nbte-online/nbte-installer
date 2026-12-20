@@ -4,6 +4,12 @@ App Installer for BMW NBT Evo (ID5/ID6): a local web page that takes you from th
 
 Українською: [README.uk.md](README.uk.md)
 
+## Status (2026-12-20)
+
+- Emulator: a full run on a clean head-unit image (SSH, backup, install, pairing, install / remove / rollback
+  through App Installer with sha256 read-back).
+- Not yet on the car: installing over the car's own Wi-Fi (the laptop in the car Wi-Fi).
+
 ## Download
 
 | System | File |
@@ -45,3 +51,7 @@ signatures or makes or patches FSC codes. Test without a car: [nbte-emulator](ht
 
 PolyForm Noncommercial 1.0.0 (see LICENSE.md): free for personal, hobby, research and other noncommercial use.
 Commercial use needs a separate licence: dev@nbte.online.
+
+## Contact
+
+Questions, ideas, bug reports: info@nbte.online. Install the apps on your car: [nbte.online](https://nbte.online).

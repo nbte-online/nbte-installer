@@ -42,6 +42,9 @@ def _list(v):
     return [x.strip() for x in (v or "").split(",") if x.strip()]
 
 
+_MEDIA = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,60}\.(png|jpg|jpeg|webp)$", re.I)
+
+
 def parse(text):
     """nbtapp.ini text -> {"title", "summary", "summary_uk", "summary_ru" (site texts), "provides", "requires", "optional"};
     unknown keys ignored"""
@@ -54,7 +57,14 @@ def parse(text):
         kv[k.strip()] = v.strip()
     meta = {"title": kv.get("title", ""), "summary": kv.get("summary", ""), "summary_uk": kv.get("summary_uk", ""),
             "summary_ru": kv.get("summary_ru", ""),
-            "development": kv.get("development", "").strip().lower() in ("1", "yes", "true", "on")}
+            "development": kv.get("development", "").strip().lower() in ("1", "yes", "true", "on"),
+            # headless=yes: no HMI plug-in (.manifest / binary), only files Deck or other apps use (Diag)
+            "headless": kv.get("headless", "").strip().lower() in ("1", "yes", "true", "on"),
+            # audience=admin: offered only to site admins (Diag); everyone still sees it if it is on their car
+            "admin_only": kv.get("audience", "").strip().lower() == "admin",
+            # pictures for the site's app page, files in the package folder: icon=icon.png, screens=a.png,b.png
+            "icon": kv.get("icon", "") if _MEDIA.match(kv.get("icon", "")) else "",
+            "screens": [x for x in _list(kv.get("screens")) if _MEDIA.match(x)][:8]}
     for k in ("provides", "requires", "optional"):
         items = _list(kv.get(k))
         bad = [i for i in items if not (_CAP.match(i) or (k != "provides" and _REQ_APP.match(i)))]

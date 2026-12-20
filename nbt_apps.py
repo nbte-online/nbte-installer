@@ -22,7 +22,7 @@ def app_folder(app):
     return "apps-menu" if app == "Apps" else app.lower()
 
 
-OURS = ("Apps", "Deck", "RCDash", "HeroSwap", "RCBridge", "NetLink", "Weather", "UiLab", "PlayNav", "HudTach")     # built in this repo; the rest of packages is third-party
+OURS = ("Apps", "Deck", "RCDash", "HeroSwap", "RCBridge", "NetLink", "Weather", "UiLab", "PlayNav", "HudTach", "Diag", "Browser", "Telegram")     # built in this repo; the rest of packages is third-party
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,30}$")
 
 
@@ -41,8 +41,9 @@ def _title(app_dir, name):
         return name
 
 
-def catalog(root, names=OURS):
-    """{name: {"dir", "version", "title"}} for app folders under root that have <App>.manifest and <App> binary"""
+def catalog(root, names=OURS, admin=False):
+    """{name: {"dir", "version", "title"}} for app folders under root that have <App>.manifest and <App> binary, or
+    nbtapp.ini headless=yes. audience=admin apps (Diag) only with admin=True."""
     out = {}
     if not root or not os.path.isdir(root):
         return out
@@ -50,8 +51,16 @@ def catalog(root, names=OURS):
         d = os.path.join(root, name)
         if names is not None and name not in names:
             continue
-        if not NAME_RE.match(name) or not os.path.isfile(os.path.join(d, name + ".manifest")) \
-                or not os.path.isfile(os.path.join(d, name)):
+        if not NAME_RE.match(name) or not os.path.isdir(d):
+            continue
+        try:
+            meta = nbt_eco.load(d)
+        except ValueError:
+            meta = None                                        # broken nbtapp.ini: treat as an app without one
+        plugin = os.path.isfile(os.path.join(d, name + ".manifest")) and os.path.isfile(os.path.join(d, name))
+        if not plugin and not (meta or {}).get("headless"):
+            continue
+        if (meta or {}).get("admin_only") and not admin:
             continue
         vf = os.path.join(d, "version.txt")
         try:
@@ -59,10 +68,6 @@ def catalog(root, names=OURS):
                 version = f.read().strip() or "dev"
         except OSError:
             version = "dev"
-        try:
-            meta = nbt_eco.load(d)
-        except ValueError:
-            meta = None                                        # broken nbtapp.ini: treat as an app without one
         title = (meta or {}).get("title") or _title(d, name)
         out[name] = {"dir": d, "version": version, "title": title, "meta": meta}
     return out
