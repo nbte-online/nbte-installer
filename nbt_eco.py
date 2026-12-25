@@ -17,6 +17,7 @@
 
   load(app_dir)                     -> meta dict or None (apps without nbtapp.ini: third-party, no checks)
   plan_install(name, cat, installed, env) -> what is missing for installing name
+  looks(app_dir)                    -> the themes an app folder carries (Themes): title, sentence, preview picture
   dependents(name, cat, installed)  -> installed apps that need something only name provides
   describe(...)                     -> short Ukrainian text lines for the UI
 
@@ -43,6 +44,22 @@ def _list(v):
 
 
 _MEDIA = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,60}\.(png|jpg|jpeg|webp)$", re.I)
+_PAGE = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9._-]{0,57}\.html$")
+_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
+FEATURES_MAX, FEATURE_LENGTH = 8, 240      # what fits the app's page on the site
+
+
+def _site_texts(kv):
+    """What the site shows about an app: features=One | Two (English), features_uk, features_ru, each falling back to
+    the English list, and color=#RRGGBB,#RRGGBB (the two gradient stops of its icon and banner)."""
+    def lines(key):
+        return [x.strip()[:FEATURE_LENGTH] for x in kv.get(key, "").split("|") if x.strip()][:FEATURES_MAX]
+
+    colors = _list(kv.get("color"))
+    english = lines("features")
+    return {"features": english, "features_uk": lines("features_uk") or english,
+            "features_ru": lines("features_ru") or english,
+            "color": colors if len(colors) == 2 and all(_COLOR.match(c) for c in colors) else []}
 
 
 def parse(text):
@@ -60,11 +77,13 @@ def parse(text):
             "development": kv.get("development", "").strip().lower() in ("1", "yes", "true", "on"),
             # headless=yes: no HMI plug-in (.manifest / binary), only files Deck or other apps use (Diag)
             "headless": kv.get("headless", "").strip().lower() in ("1", "yes", "true", "on"),
+            # web=index.html: pages the Browser app shows, no HMI plug-in either (sdk/docs/web-apps.md)
+            "web": kv.get("web", "") if _PAGE.match(kv.get("web", "")) else "",
             # audience=admin: offered only to site admins (Diag); everyone still sees it if it is on their car
             "admin_only": kv.get("audience", "").strip().lower() == "admin",
             # pictures for the site's app page, files in the package folder: icon=icon.png, screens=a.png,b.png
             "icon": kv.get("icon", "") if _MEDIA.match(kv.get("icon", "")) else "",
-            "screens": [x for x in _list(kv.get("screens")) if _MEDIA.match(x)][:8]}
+            "screens": [x for x in _list(kv.get("screens")) if _MEDIA.match(x)][:8], **_site_texts(kv)}
     for k in ("provides", "requires", "optional"):
         items = _list(kv.get(k))
         bad = [i for i in items if not (_CAP.match(i) or (k != "provides" and _REQ_APP.match(i)))]
@@ -72,6 +91,34 @@ def parse(text):
             raise ValueError("nbtapp.ini %s: bad item(s) %s" % (k, ", ".join(bad)))
         meta[k] = items
     return meta
+
+
+def _look(path):
+    """title, about and preview of one flat theme file (python3 -m nbte.theme flat), or None when it has no title or
+    names a preview that is not a plain picture name."""
+    found = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                key, _tab, value = line.rstrip("\n").partition("\t")
+                if key in ("title", "about", "preview"):
+                    found.setdefault(key, value.strip())
+    except (OSError, UnicodeDecodeError):
+        return None
+    if not found.get("title") or not _MEDIA.match(found.get("preview", "")):
+        return None
+    return {"title": found["title"], "about": found.get("about", ""), "preview": found["preview"]}
+
+
+def looks(app_dir):
+    """The themes in an app folder that have a picture to show, by file name. The list is read from the package itself,
+    so the site and the installer always show what an install really brings."""
+    try:
+        names = sorted(n for n in os.listdir(app_dir) if n.endswith(".theme"))
+    except OSError:
+        return []
+    found = [_look(os.path.join(app_dir, n)) for n in names]
+    return [x for x in found if x and os.path.isfile(os.path.join(app_dir, x["preview"]))]
 
 
 def load(app_dir):

@@ -35,12 +35,17 @@ A `packages/` folder next to `nbt_web.py` or `--catalog DIR` takes priority.
 ## The steps on the page
 
 1. **Cable to the unit**: ignition on, ENET cable from the OBD port to the laptop, DHCP on the adapter.
+   Behind an adapter with a network of its own (modBM WIFI ENET and similar) the page shows a card: one button adds the
+   second address 169.254.10.10 and takes it away again, or copy the macOS / Windows command, or follow the Windows steps.
 2. **SSH login**: SSH must already be open on the unit (that is the owner's job, see below).
 3. **Install App Installer + NetLink** over SSH.
 4. **Restart iDrive**: hold the volume knob ~30 s.
 5. **Laptop on the car Wi-Fi**: its name and password are on iDrive, ConnectedDrive → NetLink.
 6. **Pair with App Installer**: the same 6 digits on the page and on the car screen, Approve with the controller.
 7. **Apps**: install, update, remove and roll back, over Wi-Fi (every change waits for Approve) or over SSH.
+   The Browser row also has **SSH: browser engine**: it downloads the engine from its author's release and installs it.
+   Below is **Community apps (NBTFoundry)**: apps by other people, not tested by us, downloaded from their release
+   (needs App Installer 1.4.0 or newer; NBT Manager goes on first).
 
 Every write over SSH: backup of the old file (`~/nbt-backup`) → write → sha256 read-back → rename.
 

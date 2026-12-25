@@ -9,6 +9,13 @@ the code is missing here). A text without Cyrillic letters (a name like "ESP32")
 _TEXTS = {
     "Застосунки з %s: %s": ("Apps from %s: %s", "Приложения с %s: %s"),
     "Застосунки з %s": ("Apps from %s", "Приложения с %s"),
+    "Рушій браузера %s встановлено.": ("The browser engine %s is installed.", "Движок браузера %s установлен."),
+    "Рушій браузера через SSH на %s": ("Browser engine over SSH to %s", "Движок браузера по SSH на %s"),
+    "Застосунок спільноти %s": ("Community app %s", "Приложение сообщества %s"),
+    "%s встановлено.": ("%s is installed.", "%s установлено."),
+    "%s немає в списку спільноти": ("%s is not in the community list", "%s нет в списке сообщества"),
+    "(застосунки спільноти недоступні: %s)": (
+        "(community apps are not available: %s)", "(приложения сообщества недоступны: %s)"),
     "усе вже є": ("all here already", "всё уже есть"),
     # ---- the steps ----
     "Кабель до блоку": ("Cable to the unit", "Кабель к блоку"),
@@ -95,6 +102,41 @@ _TEXTS = {
     "шлюз за адаптером, потрібна друга адреса 169.254.10.10": (
         "the gateway is behind an adapter, a second address 169.254.10.10 is needed",
         "шлюз за адаптером, нужен второй адрес 169.254.10.10"),
+    "адаптер не знайдено: спершу «Перевірити»": (
+        "no adapter found: press \"Check\" first", "адаптер не найден: сначала «Проверить»"),
+    "адресу не додано: система не дала прав адміністратора": (
+        "the address was not added: the system gave no administrator rights",
+        "адрес не добавлен: система не дала прав администратора"),
+    "адресу не прибрано: система не дала прав адміністратора": (
+        "the address was not removed: the system gave no administrator rights",
+        "адрес не убран: система не дала прав администратора"),
+    "Друга адреса %s додана на %s": ("Second address %s added on %s", "Второй адрес %s добавлен на %s"),
+    "Коли закінчиш роботу з блоком, прибери її.": (
+        "Remove it when you are done with the unit.", "Когда закончишь работу с блоком, убери его."),
+    "Прибрати адресу": ("Remove the address", "Убрать адрес"),
+    "Додати адресу": ("Add the address", "Добавить адрес"),
+    "Блок за адаптером (%s, %s)": ("The unit is behind an adapter (%s, %s)", "Блок за адаптером (%s, %s)"),
+    "Адаптер має власну мережу, а блок сидить на 169.254.199.x. Комп'ютеру потрібна друга адреса "
+    "%s: інсталер додасть її сам (система спитає пароль адміністратора) або введи команду.": (
+        "The adapter has a network of its own, and the unit sits on 169.254.199.x. This computer needs a second "
+        "address, %s: the installer adds it (the system asks for the administrator password), or type the command.",
+        "У адаптера своя сеть, а блок сидит на 169.254.199.x. Компьютеру нужен второй адрес %s: инсталлер добавит "
+        "его сам (система спросит пароль администратора) или введи команду."),
+    "Win+R → ncpa.cpl → Enter. Адаптер → правою кнопкою → «Властивості».": (
+        "Win+R → ncpa.cpl → Enter. Right-click the adapter → Properties.",
+        "Win+R → ncpa.cpl → Enter. Адаптер → правой кнопкой → «Свойства»."),
+    "«IP версії 4 (TCP/IPv4)» → «Властивості». Обери «Використовувати таку IP-адресу».": (
+        "Internet Protocol Version 4 (TCP/IPv4) → Properties. Choose \"Use the following IP address\".",
+        "«IP версии 4 (TCP/IPv4)» → «Свойства». Выбери «Использовать следующий IP-адрес»."),
+    "Впиши адресу, яку комп'ютер уже має: %s, маска %s. Без цього зв'язок з адаптером зникне.": (
+        "Enter the address this computer already has: %s, mask %s. Without it the adapter is lost.",
+        "Впиши адрес, который у компьютера уже есть: %s, маска %s. Без него связь с адаптером пропадёт."),
+    "«Додатково» → «IP-адреси» → «Додати»: %s, маска %s. Закрий усі вікна через OK.": (
+        "Advanced → IP Settings → Add: %s, mask %s. Close every window with OK.",
+        "«Дополнительно» → «Параметры IP» → «Добавить»: %s, маска %s. Закрой все окна через OK."),
+    "Після роботи: «Властивості» TCP/IPv4 → «Отримати IP-адресу автоматично».": (
+        "When done: TCP/IPv4 Properties → \"Obtain an IP address automatically\".",
+        "После работы: «Свойства» TCP/IPv4 → «Получить IP-адрес автоматически»."),
     "авто не відповідає": ("the car does not answer", "авто не отвечает"),
     " (шлюз: %s)": (" (gateway: %s)", " (шлюз: %s)"),
     "на блоці є: %s": ("on the head unit: %s", "на блоке есть: %s"),

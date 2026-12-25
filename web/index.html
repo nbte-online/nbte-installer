@@ -43,7 +43,17 @@
           <table id="apps" class="grid"><thead><tr><th>App</th><th>Here</th><th>On the car</th><th>Backups</th><th>State</th><th></th></tr></thead><tbody></tbody></table>
         </div>
         <p class="hint">Through App Installer every change waits for an Approve on iDrive, and the previous version stays for "Roll back". The "SSH: ..." buttons write directly, with a backup in ~/nbt-backup/car-plugins.</p>
+        <div id="foundry-box" hidden>
+          <h3>Community apps (NBTFoundry)</h3>
+          <p class="hint">Made by other people; we have not tested them.</p>
+          <p class="hint">From the author's release, signature checked in the car.</p>
+          <div class="scroll">
+            <table id="foundry" class="grid"><thead><tr><th>App</th><th>Version</th><th>On the car</th><th></th></tr></thead><tbody></tbody></table>
+          </div>
+        </div>
       </div>
+
+      <div id="card" class="card" hidden></div>
 
       <div class="row" id="step-actions"></div>
       <progress id="prog" max="100" value="0" hidden></progress>

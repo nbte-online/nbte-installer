@@ -18,11 +18,14 @@ in the same browser cannot drive it). Stdlib only; paramiko for SSH (lazy).
 """
 import argparse
 import http.server
+import ipaddress
 import json
 import os
+import platform
 import secrets
 import socket
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -34,7 +37,9 @@ sys.path.insert(0, HERE)
 import deck_client as dc  # noqa: E402
 import nbt_apps  # noqa: E402
 import nbt_eco  # noqa: E402
+import nbt_engine  # noqa: E402
 import nbt_fetch  # noqa: E402
+import nbt_foundry  # noqa: E402
 import nbt_netfind  # noqa: E402
 import nbt_web_texts  # noqa: E402
 
@@ -45,8 +50,9 @@ ENET_HOST = nbt_netfind.HU_HOSTS[0]
 DEFAULT_USER, DEFAULT_PASS = "root", "ts&SK412"   # widely published NBT Evo defaults; editable on the page
 BACKUP_ROOT = os.path.join(os.path.expanduser("~"), "nbt-backup", "car-plugins")
 STATIC = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/ndk.js": "ndk.js",
-          "/style.css": "style.css"}
-CTYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css"}
+          "/style.css": "style.css", "/adapter-windows.svg": "adapter-windows.svg"}
+CTYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css",
+          ".svg": "image/svg+xml"}
 
 
 class State:
@@ -60,7 +66,9 @@ class State:
         self.log, self.progress, self.code, self.banner = [], None, None, None
         self.job, self.installed, self.deck_version = None, None, None
         self.env = {}
+        self.foundry, self.info = [], ""             # the NBTFoundry apps of the site's list; Deck's INFO text
         self.checks = {}
+        self.adapter = None                          # (interface, its address, prefix) while the unit hides behind one
         self.emulator = False
         self.lang = "en"                     # the page says its language with every request (X-Lang)
         self.target = {"mode": "wifi", "host": WIFI_HOST, "port": dc.PORT}
@@ -84,10 +92,12 @@ class State:
             rows = nbt_apps.merge(self.catalog, self.installed, env=self.env)
             for r in rows:
                 r["via_ssh"] = r["name"] in self.catalog
+                r["looks"] = nbt_eco.looks(self.catalog[r["name"]]["dir"]) if r["via_ssh"] else []
             return {"busy": self.job, "log": self.log[since:], "log_next": n, "progress": self.progress,
                     "code": self.code, "banner": self.banner, "rows": rows, "deck": self.deck_version,
                     "target": self.target, "paired": self.paired(), "ssh": {k: v for k, v in self.ssh.items()
                                                                           if k != "password"},
+                    "foundry": foundry_rows(self.foundry, self.info, self.lang),
                     "base": list(BASE_APPS), "catalog_dir": self.catalog_dir,
                     "catalog_from": nbt_fetch.CLOUD if self.remote else None, "steps": steps,
                     "emulator": self.emulator}
@@ -206,6 +216,52 @@ def job_setup():
     return done(T("Підготовку зроблено: %s встановлено через SSH.") % " + ".join(BASE_APPS), refresh=False)
 
 
+def foundry_rows(listed, info, lang):
+    """The «community» table: each app in the page's language, the version offered and the one on the car."""
+    on_car = nbt_foundry.installed(info)
+    rows = []
+    for p in listed:
+        offered = p.get("stable") or p["prerelease"]
+        rows.append({"id": p["id"], "title": p.get("title") or p["id"], "author": p.get("author") or "",
+                     "about": p.get("about" if lang == "en" else "about_" + lang) or p.get("about") or "",
+                     "license": p.get("license") or "", "version": offered["version"],
+                     "prerelease": offered is not p.get("stable"), "car": on_car.get(p["id"])})
+    return rows
+
+
+def read_foundry():
+    """The NBTFoundry list from the site, once per run; without internet the table just stays empty."""
+    if S.foundry or "can nbtf" not in S.info.splitlines():
+        return
+    try:
+        listed = nbt_foundry.packages()
+    except nbt_fetch.FetchError as e:
+        S.say(T("(застосунки спільноти недоступні: %s)") % e)
+        return
+    with S.lock:
+        S.foundry = listed
+
+
+def job_foundry(pid):
+    """One NBTFoundry app (NBT Manager before it when the car has none): the author's release through Deck."""
+    pkg = next((p for p in S.foundry if p["id"] == pid), None)
+    if not pkg:
+        raise nbt_apps.AppError(T("%s немає в списку спільноти") % pid)
+    job_refresh()
+    try:
+        for p in nbt_foundry.plan(pkg, S.foundry, S.info):
+            S.say("-- %s: %s" % (p["title"], (p.get("stable") or p["prerelease"])["url"]))
+            app, version, blob = nbt_foundry.build(p)
+            with tempfile.TemporaryDirectory(prefix="nbtf-") as folder:
+                a = S.deck_args(src=os.path.join(folder, app + ".ndk"), name=app, version=version)
+                with open(a.src, "wb") as f:
+                    f.write(blob)
+                dc.cmd_install(a)
+    except (nbt_foundry.FoundryError, OSError) as e:
+        raise nbt_apps.AppError("%s: %s" % (pkg["title"], e)) from e
+    return done(T("%s встановлено.") % pkg["title"])
+
+
 def job_refresh():
     """Asks Deck for its version and installed apps and stores them in the state."""
     st, body = dc.session(S.deck_args()).call(dc.INFO)
@@ -216,6 +272,8 @@ def job_refresh():
     with S.lock:
         S.deck_version, S.installed = deck, apps
         S.env = nbt_eco.env_from_info(nbt_apps.parse_features(text))
+        S.info = text
+    read_foundry()
     return T("App Installer %s на авто, застосунків: %d") % (deck, len(apps))
 
 
@@ -283,6 +341,18 @@ def job_app(action, name, via):
     return done(T("%s: %s готово.") % (name, T(ACTION_UA[action])))
 
 
+def job_engine():
+    """The engine of the Browser app: from its author's release here, then over SSH to the unit (nbt_engine)."""
+    path = nbt_engine.fetch(log=S.say, progress=dc.progress)
+    s = nbt_apps.SshBootstrap(S.ssh["host"], S.ssh["user"], S.ssh["password"], int(S.ssh["port"]), log=S.say)
+    s.connect()
+    try:
+        nbt_engine.install(s, path, BACKUP_ROOT, progress=dc.progress)
+    finally:
+        s.close()
+    return done(T("Рушій браузера %s встановлено.") % nbt_engine.ENGINE["file"], refresh=False)
+
+
 # ---- the step-by-step flow (the page shows one step at a time) -------------------------------------------------------
 # Each step: what the person does by hand, buttons (actions), and a check that says honestly whether the step worked.
 # ok=True passed, ok=False not yet, ok=None not built yet (the step can be skipped, it is never shown as passed).
@@ -298,6 +368,8 @@ def _ssh(cmd, timeout=30):
 def chk_enet():
     """Step check: is the head unit reachable over the ENET cable; remembers its address."""
     rep = nbt_netfind.find(ifaces=nbt_netfind.local_interfaces())
+    with S.lock:
+        S.adapter = nbt_netfind.adapter_iface(rep) if rep["status"] == "adapter-head" else None
     if rep["status"] == "ok":
         with S.lock:
             S.ssh["host"] = rep["host"]
@@ -312,6 +384,53 @@ def chk_enet():
             "adapter-head": T("шлюз за адаптером, потрібна друга адреса 169.254.10.10"),
             "not-found": T("авто не відповідає")}.get(rep["status"], rep["status"])
     return False, "%s%s [%s]" % (head, (T(" (шлюз: %s)") % gw) if gw else "", tcp)
+
+
+def job_alias():
+    """Gives the adapter's interface its second address (one administrator prompt of the OS)."""
+    if not S.adapter:
+        raise ValueError(T("адаптер не знайдено: спершу «Перевірити»"))
+    if not nbt_netfind.add_alias(*S.adapter):
+        raise ValueError(T("адресу не додано: система не дала прав адміністратора"))
+    time.sleep(2)                            # the interface needs a moment before the search sees the new address
+
+
+def job_unalias():
+    """Takes the second address away again."""
+    if not nbt_netfind.remove_alias():
+        raise ValueError(T("адресу не прибрано: система не дала прав адміністратора"))
+
+
+def windows_guide(address, mask):
+    """The same by hand in the Windows adapter settings (the picture is web/adapter-windows.svg)."""
+    return [
+        T("Win+R → ncpa.cpl → Enter. Адаптер → правою кнопкою → «Властивості»."),
+        T("«IP версії 4 (TCP/IPv4)» → «Властивості». Обери «Використовувати таку IP-адресу»."),
+        T("Впиши адресу, яку комп'ютер уже має: %s, маска %s. Без цього зв'язок з адаптером зникне.") % (address, mask),
+        T("«Додатково» → «IP-адреси» → «Додати»: %s, маска %s. Закрий усі вікна через OK.")
+        % (nbt_netfind.ALIAS_IP, nbt_netfind.ALIAS_MASK),
+        T("Після роботи: «Властивості» TCP/IPv4 → «Отримати IP-адресу автоматично»."),
+    ]
+
+
+def adapter_card():
+    """The card under the cable step: the unit sits behind an adapter with a network of its own, so this computer
+    needs a second address. Buttons that do it, the commands to do it by hand, the Windows dialogs. None: not needed."""
+    pending = nbt_netfind.pending_alias()
+    if pending:
+        return {"title": T("Друга адреса %s додана на %s") % (nbt_netfind.ALIAS_IP, pending),
+                "text": T("Коли закінчиш роботу з блоком, прибери її."), "button": ["unalias", T("Прибрати адресу")]}
+    if not S.adapter:
+        return None
+    iface, address, prefix = S.adapter
+    mask = str(ipaddress.ip_network("0.0.0.0/%d" % prefix).netmask)
+    return {"title": T("Блок за адаптером (%s, %s)") % (iface, address),
+            "text": T("Адаптер має власну мережу, а блок сидить на 169.254.199.x. Комп'ютеру потрібна друга адреса "
+                      "%s: інсталер додасть її сам (система спитає пароль адміністратора) або введи команду.")
+            % nbt_netfind.ALIAS_IP,
+            "button": ["alias", T("Додати адресу")],
+            "commands": nbt_netfind.manual_commands(iface, address, prefix),
+            "guide": windows_guide(address, mask), "picture": "/adapter-windows.svg", "system": platform.system()}
 
 
 def chk_ssh():
@@ -433,6 +552,8 @@ def pair_name(b):
 # the buttons of the steps (action -> fn(body)); a check follows every one
 ACTIONS = {
     "setup": lambda _b: job_setup(),
+    "alias": lambda _b: job_alias(),
+    "unalias": lambda _b: job_unalias(),
     "pair": lambda b: dc.cmd_pair(S.deck_args(name=pair_name(b))),
 }
 BEFORE_STEP = []                             # fn(body) before every step action and check
@@ -469,6 +590,7 @@ def steps_view():
     todo = EMULATOR_TODO if S.emulator else {}
     return [{"id": st["id"], "title": T(st["title"]), "todo": [worded(t) for t in todo.get(st["id"], st["todo"])],
              "actions": [[action, T(label)] for action, label in st.get("actions", [])], "form": st.get("form"), "optional": st.get("optional", False),
+             "card": adapter_card() if st["id"] == "enet" and not S.emulator else None,
              "check": S.checks.get(st["id"]), "unavailable": unavailable(st["id"])}
             for st in STEPS]
 
@@ -518,11 +640,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     return self._send(200, fh.read(), CTYPES.get(os.path.splitext(f)[1], "application/octet-stream"))
             except OSError:
                 return self._send(404, {"error": "missing " + STATIC[path]})
+        if path.startswith("/look/"):
+            return self._send_look(path)
         if path == "/api/state":
             if not self._authed():
                 return self._send(403, {"error": T("невірний ключ: відкрий адресу, яку надрукував nbt_web.py")})
             q = dict(kv.split("=", 1) for kv in self.path.partition("?")[2].split("&") if "=" in kv)
             return self._send(200, S.snapshot(int(q.get("since", "-1") or -1)))
+        return self._send(404, {"error": T("не знайдено")})
+
+    def _send_look(self, path):
+        """/look/<App>/<picture>: the preview of a theme in the catalog; no other file of a package is served."""
+        name, _slash, picture = path[len("/look/"):].partition("/")
+        folder = (S.catalog.get(name) or {}).get("dir")
+        if folder and picture in [x["preview"] for x in nbt_eco.looks(folder)]:
+            with open(os.path.join(folder, picture), "rb") as f:
+                return self._send(200, f.read(), "image/png")
         return self._send(404, {"error": T("не знайдено")})
 
     def do_POST(self):
@@ -619,6 +752,8 @@ JOBS = {
     "/api/pair": start_pair,
     "/api/unpair": lambda _b: S.run(T("Забути %s") % S.target["host"], lambda: dc.cmd_unpair(S.deck_args())),
     "/api/app": start_app,
+    "/api/foundry": lambda b: S.run(T("Застосунок спільноти %s") % b["id"], lambda: job_foundry(b["id"])),
+    "/api/engine": lambda _b: S.run(T("Рушій браузера через SSH на %s") % S.ssh["host"], job_engine),
     "/api/ssh/test": lambda _b: S.run(T("SSH-вхід %s") % S.ssh["host"],
                                       lambda: ssh_login(S.ssh["host"], int(S.ssh["port"]))),
 }

@@ -103,3 +103,16 @@ ol.todo li { margin: .3em 0; }
 /* the target is the emulator: its badge, and the steps it cannot do */
 .target { padding: 2px 10px; border: 1px solid var(--warn); border-radius: 2px; color: var(--warn); font-size: 13px; }
 #step.off .todo { opacity: .45; }
+
+/* a card inside a step: the ENET adapter with a network of its own */
+.card { margin: 12px 0; padding: 4px 16px 14px; background: #0B0C0D; border: 1px solid #000; box-shadow: inset 4px 0 0 var(--warn); }
+.card p { margin: 6px 0 10px; color: var(--text2); }
+.card details { margin-top: 14px; } .card summary { cursor: pointer; color: var(--sand); }
+.card img { display: block; width: 100%; height: auto; margin-top: 10px; }
+.command { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.command code { flex: 1; min-width: 0; padding: 8px 10px; background: #17181A; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.command button { min-height: 32px; padding: 0 12px; font-size: 13px; }
+/* the themes an app brings, in the app table */
+.looks { margin-top: 6px; max-width: 420px; } .looks summary { cursor: pointer; color: var(--sand); }
+.looks figure { display: inline-block; width: 108px; margin: 8px 8px 0 0; vertical-align: top; }
+.looks img { display: block; width: 100%; height: auto; } .looks figcaption { color: var(--text2); font-size: 13px; }

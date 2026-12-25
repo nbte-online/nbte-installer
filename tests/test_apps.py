@@ -56,8 +56,9 @@ class _Out:
     def __init__(self, data, rc):
         self.data, self.channel = data, _Chan(rc)
 
-    def read(self):
-        return self.data
+    def read(self, _size=-1):
+        data, self.data = self.data, b""
+        return data
 
 
 class _In:
@@ -93,10 +94,11 @@ class FakeShellSSH:
                 s.key = key
                 s.channel = s
 
-            def read(s):
+            def read(s, _size=-1):
                 if "rc" not in holder:
                     run()
-                return holder[s.key]
+                data, holder[s.key] = holder[s.key], b""
+                return data
 
             def recv_exit_status(s):
                 if "rc" not in holder:
@@ -128,6 +130,16 @@ class CatalogTest(unittest.TestCase):
             self.assertEqual(cat["RCDash"]["title"], "RaceChrono Display")
             self.assertEqual(cat["HeroSwap"]["version"], "dev")
             self.assertIn("OtherApp", nbt_apps.catalog(t, names=None))
+
+    def test_catalog_takes_a_web_app_with_its_page(self):
+        with tempfile.TemporaryDirectory() as root:
+            for name in ("Dial", "Empty"):
+                os.makedirs(os.path.join(root, name))
+                with open(os.path.join(root, name, "nbtapp.ini"), "w") as fh:
+                    fh.write("title=%s\nweb=index.html\n" % name)
+            with open(os.path.join(root, "Dial", "index.html"), "w") as fh:
+                fh.write("<p>")
+            self.assertEqual(list(nbt_apps.catalog(root, names=("Dial", "Empty"))), ["Dial"])
 
     def test_parse_info_versions_with_spaces(self):
         deck, apps = nbt_apps.parse_info(INFO)

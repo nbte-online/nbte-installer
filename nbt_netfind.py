@@ -369,6 +369,30 @@ def remove_alias(system=None, runner=run_privileged):
     return True
 
 
+def pending_alias():
+    """The interface that still carries the address add_alias gave it, or None."""
+    try:
+        with open(STATE_PATH) as f:
+            return json.load(f)["iface"]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def manual_commands(iface, current_ip, prefix=24, system=None):
+    """[{system, add, remove}] to type by hand: this computer's system first, with the real interface name; the other
+    one with a placeholder. macOS: a terminal; Windows: PowerShell as administrator."""
+    system = system or platform.system()
+    rows = []
+    for name in sorted({"Darwin", "Windows", system}, key=lambda n: (n != system, n)):
+        target = iface if name == system else "<adapter>"
+        if name == "Windows":
+            add, remove = (alias_script(target, current_ip, prefix, name, undo=undo) for undo in (False, True))
+        else:
+            add, remove = alias_command(target, name), alias_undo_command(target, name)
+        rows.append({"system": name, "add": add, "remove": remove})
+    return rows
+
+
 def adapter_iface(rep):
     """(iface, current_ip, prefix) of the interface that leads to the adapter, from a find() report."""
     for g in rep["gateways"]:

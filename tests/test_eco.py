@@ -23,6 +23,9 @@ CAT = {
     "Plain": {"title": "", "dir": "", "version": "1", "meta": None},
 }
 
+IN_MONOREPO = unittest.skipUnless(os.path.isdir(os.path.join(REPO, "apps")),
+                                  "the apps are in the monorepo, not in nbte-installer")
+
 
 class EcoTest(unittest.TestCase):
     def test_parse(self):
@@ -34,6 +37,21 @@ class EcoTest(unittest.TestCase):
             nbt_eco.parse("provides=app:X\n")
         with self.assertRaises(ValueError):
             nbt_eco.parse("requires=Bad Cap\n")
+
+    def test_web_page_name(self):
+        self.assertEqual(nbt_eco.parse("web=index.html\n")["web"], "index.html")
+        for bad in ("", "../x.html", "a/b.html", "index.js", ".html"):
+            self.assertEqual(nbt_eco.parse("web=%s\n" % bad)["web"], "", bad)
+
+    def test_site_texts(self):
+        m = nbt_eco.parse("features=One | Two||\nfeatures_uk=Раз\ncolor=#112233,#AABBCC\n")
+        self.assertEqual([m["features"], m["features_uk"], m["features_ru"]],
+                         [["One", "Two"], ["Раз"], ["One", "Two"]])
+        self.assertEqual(m["color"], ["#112233", "#AABBCC"])
+        for bad in ("red,blue", "#112233", "#112233,#445566,#778899", "#112233,url(x)"):
+            self.assertEqual(nbt_eco.parse("color=%s\n" % bad)["color"], [], bad)
+        long = nbt_eco.parse("features=" + "|".join(["x" * 999] * 20))["features"]
+        self.assertEqual((len(long), len(long[0])), (nbt_eco.FEATURES_MAX, nbt_eco.FEATURE_LENGTH))
 
     def test_version(self):
         self.assertTrue(nbt_eco.version_ok("1.10.0", "1.9"))
@@ -106,12 +124,48 @@ class EcoTest(unittest.TestCase):
             self.assertEqual(c["Deck"]["title"], "App Installer")
             self.assertEqual(c["Deck"]["meta"]["provides"], ["installer"])
 
-    @unittest.skipUnless(os.path.isdir(os.path.join(REPO, "apps")), "the apps are in the monorepo, not in nbte-installer")
+    @IN_MONOREPO
     def test_repo_manifests_parse(self):
         for app in ("Deck", "NetLink", "Weather", "RCDash", "RCBridge", "HeroSwap"):
             m = nbt_eco.load(os.path.join(REPO, "apps", nbt_apps.app_folder(app), "res"))
             self.assertIsNotNone(m, app)
             self.assertTrue(m["provides"], app)
+
+    @IN_MONOREPO
+    def test_the_head_unit_reads_its_keys_before_the_site_texts(self):
+        """on the unit only the first 2047 bytes of nbtapp.ini are read (deck.c app_ini, nbte_apps.hpp)"""
+        root = os.path.join(REPO, "apps")
+        for app in sorted(os.listdir(root)):
+            path = os.path.join(root, app, "res", "nbtapp.ini")
+            if not os.path.exists(path):
+                continue
+            with open(path, encoding="utf-8") as source:
+                text = source.read()
+            own = text.split("\nfeatures=")[0]
+            self.assertLess(len(own.encode()), 2047, app)
+            rest = [line.split("=")[0] for line in text[len(own):].split("\n") if "=" in line]
+            self.assertEqual([key for key in rest if not key.startswith("features")], [], app)
+
+    def test_looks_are_the_themes_with_a_picture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            files = {"a--base.theme": "title\tA\nabout\tFirst.\npreview\ta.png\n", "a.png": "x",
+                     "b--base.theme": "title\tB\npreview\tmissing.png\n",
+                     "c--base.theme": "title\tC\npreview\t../a.png\n", "d--base.theme": "preview\ta.png\n"}
+            for name, text in files.items():
+                with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                    f.write(text)
+            self.assertEqual(nbt_eco.looks(folder), [{"title": "A", "about": "First.", "preview": "a.png"}])
+        self.assertEqual(nbt_eco.looks(folder), [])
+
+    @IN_MONOREPO
+    def test_the_themes_app_shows_every_theme_it_ships(self):
+        folder = os.path.join(REPO, "packages", "Themes")
+        shipped = [n for n in os.listdir(folder) if n.endswith(".theme")]
+        self.assertEqual(len(nbt_eco.looks(folder)), len(shipped))
+        self.assertGreater(len(shipped), 0)
+
+    @IN_MONOREPO
+    def test_weather_needs_internet(self):
         self.assertEqual(nbt_eco.load(os.path.join(REPO, "apps", "weather", "res"))["requires"], ["internet"])
 
 

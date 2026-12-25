@@ -19,7 +19,7 @@ import urllib.request
 
 CLOUD = os.environ.get("NBTE_CLOUD") or "https://nbte.online"
 CACHE = os.path.join(os.path.expanduser("~"), "nbt-backup", "packages")
-MAX_PKG = 16 << 20
+MAX_PKG = 32 << 20                                           # what Deck takes, see NDK_MAX_PKG
 TIMEOUT = 30
 
 

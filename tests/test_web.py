@@ -121,6 +121,17 @@ class WebTest(unittest.TestCase):
             self.assertNotIn("error", res)
         return s
 
+    def test_only_the_preview_of_a_theme_is_served(self):
+        folder = os.path.join(self.cat, "RCDash")
+        look = b"title\tIce\npreview\tice.png\n"
+        for name, data in (("ice--base.theme", look), ("ice.png", b"{}"), ("b.png", b"{}")):
+            with open(os.path.join(folder, name), "wb") as f:
+                f.write(data)
+        self.assertEqual(self.state_()["rows"][0]["looks"], [{"title": "Ice", "about": "", "preview": "ice.png"}])
+        self.assertEqual(self.call("/look/RCDash/ice.png")[0], 200)
+        for other in ("b.png", "RCDash", "../RCDash/ice.png", ""):
+            self.assertEqual(self.call("/look/RCDash/" + other)[0], 404, other)
+
     def version_on_car(self):
         p = os.path.join(self.plugins, "RCDash", "version.txt")
         if not os.path.exists(p):

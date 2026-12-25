@@ -22,7 +22,7 @@ def app_folder(app):
     return "apps-menu" if app == "Apps" else app.lower()
 
 
-OURS = ("Apps", "Deck", "RCDash", "HeroSwap", "RCBridge", "NetLink", "Weather", "UiLab", "PlayNav", "HudTach", "Diag", "Browser", "Telegram")     # built in this repo; the rest of packages is third-party
+OURS = ("Apps", "Deck", "RCDash", "HeroSwap", "RCBridge", "NetLink", "Weather", "UiLab", "PlayNav", "HudTach", "Diag", "Browser", "Telegram", "EngineMon", "Themes")     # built in this repo; the rest of packages is third-party
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,30}$")
 
 
@@ -43,7 +43,7 @@ def _title(app_dir, name):
 
 def catalog(root, names=OURS, admin=False):
     """{name: {"dir", "version", "title"}} for app folders under root that have <App>.manifest and <App> binary, or
-    nbtapp.ini headless=yes. audience=admin apps (Diag) only with admin=True."""
+    nbtapp.ini headless=yes or web=<page>. audience=admin apps (Diag) only with admin=True."""
     out = {}
     if not root or not os.path.isdir(root):
         return out
@@ -58,7 +58,8 @@ def catalog(root, names=OURS, admin=False):
         except ValueError:
             meta = None                                        # broken nbtapp.ini: treat as an app without one
         plugin = os.path.isfile(os.path.join(d, name + ".manifest")) and os.path.isfile(os.path.join(d, name))
-        if not plugin and not (meta or {}).get("headless"):
+        page = (meta or {}).get("web")
+        if not plugin and not (meta or {}).get("headless") and not (page and os.path.isfile(os.path.join(d, page))):
             continue
         if (meta or {}).get("admin_only") and not admin:
             continue

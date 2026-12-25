@@ -14,6 +14,13 @@ let cur = +(localStorage.getItem("nbt-step") || 0);
 // words its own texts (steps, checks, the log): every request names the language of the page in X-Lang.
 const TEXTS = {
     uk: {
+        "Copy": "Копіювати",
+        "Copied": "Скопійовано",
+        "macOS, Terminal": "macOS, Термінал",
+        "Windows, PowerShell as administrator": "Windows, PowerShell від адміністратора",
+        "Take it away again:": "Прибрати назад:",
+        "Windows, by hand in the adapter settings": "Windows, вручну в параметрах адаптера",
+        "The three Windows windows, in order": "Три вікна Windows по порядку",
         "The target is the running emulator, not a car. Steps it cannot do are marked.": "Ціль — запущений емулятор, не авто. Кроки, яких він не вміє, позначені.",
         "emulator": "емулятор",
         "Language": "Мова",
@@ -26,6 +33,11 @@ const TEXTS = {
         "(unchanged)": "(без змін)",
         "Save": "Зберегти",
         "Read installed apps": "Прочитати встановлені застосунки",
+        "Community apps (NBTFoundry)": "Застосунки спільноти (NBTFoundry)",
+        "Made by other people; we have not tested them.": "Їх зробили інші люди, ми не перевіряли.",
+        "From the author's release, signature checked in the car.": "З релізу автора; підпис звіряє авто.",
+        "Version": "Версія",
+        "alpha": "альфа",
         "Forget this car": "Забути це авто",
         "App": "Застосунок",
         "Here": "Тут",
@@ -52,6 +64,7 @@ const TEXTS = {
         "Remove {what} over SSH from {host}": "Видалити {what} через SSH з {host}",
         "Install {what}": "Встановити {what}",
         "Remove {what}": "Видалити {what}",
+        "Themes inside: {n}": "Теми в комплекті: {n}",
         "Roll back {what}": "Відкотити {what}",
         "A name for this computer on the car": "Як назвати цей комп'ютер на авто",
         "Does not work in the emulator: {why}": "Не працює в емуляторі: {why}",
@@ -66,6 +79,8 @@ const TEXTS = {
         "Roll back": "Відкотити",
         "SSH: install": "SSH: встановити",
         "SSH: remove": "SSH: видалити",
+        "SSH: browser engine": "SSH: рушій браузера",
+        "Download the browser engine (61 MB, from its author's GitHub release) and write it to {host} over SSH": "Завантажити рушій браузера (61 МБ, з релізу автора на GitHub) і записати на {host} через SSH",
         "Paired with {host}:{port} as \"{name}\" ({when})": "Сполучено з {host}:{port} як «{name}» ({when})",
         "Not paired with {host}:{port} yet (the \"Pair with App Installer\" step) — the SSH buttons remain.": "З {host}:{port} ще не сполучено (крок «Сполучити з App Installer») — лишаються кнопки SSH.",
         "Open the address nbt_web.py printed (it carries the key after #).": "Відкрий адресу, яку надрукував nbt_web.py (у ній ключ після #).",
@@ -73,6 +88,13 @@ const TEXTS = {
         "Forget the pairing with this car?": "Забути сполучення з цим авто?",
     },
     ru: {
+        "Copy": "Копировать",
+        "Copied": "Скопировано",
+        "macOS, Terminal": "macOS, Терминал",
+        "Windows, PowerShell as administrator": "Windows, PowerShell от администратора",
+        "Take it away again:": "Убрать обратно:",
+        "Windows, by hand in the adapter settings": "Windows, вручную в параметрах адаптера",
+        "The three Windows windows, in order": "Три окна Windows по порядку",
         "The target is the running emulator, not a car. Steps it cannot do are marked.": "Цель — запущенный эмулятор, не авто. Шаги, которых он не умеет, отмечены.",
         "emulator": "эмулятор",
         "Language": "Язык",
@@ -85,6 +107,11 @@ const TEXTS = {
         "(unchanged)": "(без изменений)",
         "Save": "Сохранить",
         "Read installed apps": "Прочитать установленные приложения",
+        "Community apps (NBTFoundry)": "Приложения сообщества (NBTFoundry)",
+        "Made by other people; we have not tested them.": "Их сделали другие люди, мы не проверяли.",
+        "From the author's release, signature checked in the car.": "Из релиза автора; подпись сверяет авто.",
+        "Version": "Версия",
+        "alpha": "альфа",
         "Forget this car": "Забыть это авто",
         "App": "Приложение",
         "Here": "Здесь",
@@ -111,6 +138,7 @@ const TEXTS = {
         "Remove {what} over SSH from {host}": "Удалить {what} через SSH с {host}",
         "Install {what}": "Установить {what}",
         "Remove {what}": "Удалить {what}",
+        "Themes inside: {n}": "Темы в комплекте: {n}",
         "Roll back {what}": "Откатить {what}",
         "A name for this computer on the car": "Как назвать этот компьютер на авто",
         "Does not work in the emulator: {why}": "Не работает в эмуляторе: {why}",
@@ -125,6 +153,8 @@ const TEXTS = {
         "Roll back": "Откатить",
         "SSH: install": "SSH: установить",
         "SSH: remove": "SSH: удалить",
+        "SSH: browser engine": "SSH: движок браузера",
+        "Download the browser engine (61 MB, from its author's GitHub release) and write it to {host} over SSH": "Скачать движок браузера (61 МБ, из релиза автора на GitHub) и записать на {host} по SSH",
         "Paired with {host}:{port} as \"{name}\" ({when})": "Сопряжено с {host}:{port} как «{name}» ({when})",
         "Not paired with {host}:{port} yet (the \"Pair with App Installer\" step) — the SSH buttons remain.": "С {host}:{port} ещё не сопряжено (шаг «Сопрячь с App Installer») — остаются кнопки SSH.",
         "Open the address nbt_web.py printed (it carries the key after #).": "Открой адрес, который напечатал nbt_web.py (в нём ключ после #).",
@@ -226,6 +256,42 @@ function renderSteps() {
     });
 }
 
+// The card the backend adds to a step (the ENET adapter): a button, commands to copy, the Windows dialogs.
+function commandRow(command) {
+    const copy = el("button", { class: "quiet" }, t("Copy"));
+    copy.onclick = async () => {
+        await navigator.clipboard.writeText(command);
+        copy.textContent = t("Copied");
+        setTimeout(() => { copy.textContent = t("Copy"); }, 1500);
+    };
+    return el("div", { class: "command" }, el("code", {}, command), copy);
+}
+function renderCard(step, busy) {
+    const card = step.card, box = $("card"), key = lang + JSON.stringify(card || null);
+    box.hidden = !card;
+    if (box.dataset.k !== key) {                                // redrawn only when it changes: the Windows part stays open
+        box.dataset.k = key;
+        box.replaceChildren();
+        if (!card) return;
+        const [action, label] = card.button;
+        box.append(el("h3", {}, card.title), el("p", {}, card.text),
+                   el("button", { onclick: () => stepAction(step, action) }, label));
+        for (const c of card.commands || [])
+            box.append(el("h3", {}, c.system === "Darwin" ? t("macOS, Terminal") : c.system === "Windows"
+                              ? t("Windows, PowerShell as administrator") : c.system),
+                       commandRow(c.add), el("p", { class: "hint" }, t("Take it away again:")), commandRow(c.remove));
+        if (card.guide) {
+            const guide = el("details", card.system === "Windows" ? { open: "" } : {},
+                el("summary", {}, t("Windows, by hand in the adapter settings")),
+                el("ol", { class: "todo" }, ...card.guide.map((line) => el("li", {}, line))),
+                el("img", { src: card.picture, alt: t("The three Windows windows, in order") }));
+            box.append(guide);
+        }
+    }
+    const button = box.querySelector("button");
+    if (button) button.disabled = busy;
+}
+
 function renderStep() {
     const s = st.steps[cur], busy = !!st.busy;
     const off = s.unavailable;
@@ -239,6 +305,7 @@ function renderStep() {
         $("step-todo").dataset.t = todo;
     }
     for (const f of document.querySelectorAll("[data-form]")) f.hidden = s.form !== f.dataset.form || !!off;
+    renderCard(s, busy);
     const acts = $("step-actions");
     const key = s.id + "|" + s.actions.map((a) => a.join("=")).join(",");
     if (acts.dataset.k !== key) {
@@ -264,6 +331,21 @@ function renderStep() {
     $("next").className = done ? "" : "quiet";
 }
 
+// The themes an app brings, folded. The box is kept between the redraws of the table: pictures do not load again and
+// an open list stays open.
+const looksBoxes = new Map();
+function looksOf(row) {
+    if (!(row.looks || []).length) return "";
+    const key = JSON.stringify([lang, row.name, row.local, row.looks]);
+    if (!looksBoxes.has(key))
+        looksBoxes.set(key, el("details", { class: "looks" },
+            el("summary", {}, t("Themes inside: {n}", { n: row.looks.length })),
+            ...row.looks.map((look) => el("figure", { title: look.about },
+                el("img", { src: "/look/" + row.name + "/" + look.preview, alt: look.title }),
+                el("figcaption", {}, look.title)))));
+    return looksBoxes.get(key);
+}
+
 function renderApps() {
     const tb = $("apps").tBodies[0];
     tb.replaceChildren();
@@ -273,7 +355,7 @@ function renderApps() {
         const what = { what: r.name, host: st.ssh.host };
         tb.append(el("tr", {},
             el("td", {}, r.name, r.title ? el("div", { class: "hint" }, r.title) : "",
-               ...(r.needs || []).map((line) => el("div", { class: "hint" }, line))),
+               ...(r.needs || []).map((line) => el("div", { class: "hint" }, line)), looksOf(r)),
             el("td", {}, r.local || ""), el("td", {}, r.car || ""), el("td", {}, String(r.backups)),
             el("td", {}, stateText(r.state)),
             el("td", {}, el("div", { class: "acts" },
@@ -286,13 +368,30 @@ function renderApps() {
                btn(t("SSH: install"), () => confirmWrite(t("Install {what} over SSH to {host}", what)) &&
                    api("/api/app", { action: "install", name: r.name, via: "ssh" }), r.via_ssh),
                btn(t("SSH: remove"), () => confirmWrite(t("Remove {what} over SSH from {host}", what)) &&
-                   api("/api/app", { action: "remove", name: r.name, via: "ssh" }), true)))));
+                   api("/api/app", { action: "remove", name: r.name, via: "ssh" }), true),
+               r.name === "Browser" ? btn(t("SSH: browser engine"), () => confirmWrite(
+                   t("Download the browser engine (61 MB, from its author's GitHub release) and write it to {host} over SSH", what)) &&
+                   api("/api/engine", {}), true) : ""))));
     }
     const target = st.target, where = { host: target.host, port: target.port };
     $("paired").textContent = (st.paired ? t("Paired with {host}:{port} as \"{name}\" ({when})", { ...where, ...st.paired })
         : t("Not paired with {host}:{port} yet (the \"Pair with App Installer\" step) — the SSH buttons remain.", where)) +
         (st.deck ? " — App Installer " + st.deck : "");
     $("refresh").disabled = busy || !st.paired;
+}
+
+function renderFoundry() {
+    $("foundry-box").hidden = !st.foundry.length;
+    $("foundry").tBodies[0].replaceChildren(...st.foundry.map((r) => {
+        const b = el("button", { onclick: () => confirmWrite(t("Install {what}", { what: r.title })) &&
+                                                api("/api/foundry", { id: r.id }) }, t("Install"));
+        b.disabled = !!st.busy;
+        return el("tr", {},
+            el("td", {}, r.title, el("div", { class: "hint" }, r.about),
+               el("div", { class: "hint" }, r.author + " · " + r.license)),
+            el("td", {}, r.version + (r.prerelease ? " (" + t("alpha") + ")" : "")),
+            el("td", {}, r.car === null ? "" : r.car || "✓"), el("td", {}, el("div", { class: "acts" }, b)));
+    }));
 }
 
 function render() {
@@ -315,6 +414,7 @@ function render() {
     renderSteps();
     renderStep();
     renderApps();
+    renderFoundry();
     for (const h of NBT.hooks) if (h.render) h.render(st);
 }
 
