@@ -327,12 +327,27 @@ class SshBootstrap:
                 self.run("rm -f %s" % _q(dest + "/" + n))
                 self.log("  %-16s removed (theme not chosen)" % n)
 
+    def _before_remove(self, app, dest):
+        """nbtapp.ini before_remove=<program> [word]: the app takes back what it changed outside its own folder (Themes:
+        the stock menu files). After the folder is gone nothing could do that, so a failure stops the removal."""
+        ini = "%s/%s" % (dest, nbt_eco.INI)
+        text = self.read(ini).decode("utf-8", "replace") if self.exists(ini) else ""
+        command = nbt_eco.parse(text)["before_remove"]
+        if not command:
+            return
+        self.log("%s takes its changes back..." % app)
+        program = [_q("%s/%s" % (dest, command[0]))] + [_q(word) for word in command[1:]]
+        rc, out, err = self.run(" ".join(program), timeout=180)
+        if rc:
+            raise AppError("%s could not undo its changes, not removed: %s" % (app, (err or out).strip()[-200:]))
+
     def remove(self, app, backup_root):
         if not NAME_RE.match(app):
             raise AppError("bad app name %r" % app)
         dest = "%s/%s" % (self.plugins_dir, app)
         if not self.exists(dest):
             raise AppError("%s is not installed (%s)" % (app, dest))
+        self._before_remove(app, dest)
         self._stop_daemons(app, dest, self.listdir(dest))
         if not self.backup(app, backup_root):
             self.log("(%s is empty, nothing to back up)" % dest)

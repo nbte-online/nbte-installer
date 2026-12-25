@@ -5,6 +5,8 @@
       provides=weather
       requires=internet            capabilities, comma separated; "app:NetLink>=1.1" pins an app (and a version)
       optional=gps                 nice to have: only a hint
+      before_remove=themes-qnx restore   a program of the app and one word, run before the app is removed: it takes back
+                                   what the app changed outside its own folder; the app stays when it fails
 
   Capabilities come from apps (provides=) or from the environment (ENV: internet, car-wifi, esp32, gps). Environment
   capabilities cannot be installed, only present on the spot; the installer shows them as "needed on the spot".
@@ -46,6 +48,7 @@ def _list(v):
 
 _MEDIA = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,60}\.(png|jpg|jpeg|webp)$", re.I)
 _THEME = re.compile(r"^[a-z0-9][a-z0-9-]{0,18}$")
+_HOOK = re.compile(r"^[A-Za-z0-9_-]{1,32}( [a-z0-9-]{1,31})?$")
 _PAGE = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9._-]{0,57}\.html$")
 _COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 FEATURES_MAX, FEATURE_LENGTH = 8, 240      # what fits the app's page on the site
@@ -83,6 +86,7 @@ def parse(text):
             "web": kv.get("web", "") if _PAGE.match(kv.get("web", "")) else "",
             # theme=<id>: a package with one theme for the Themes app, made by `nbte theme pack`; no program in it
             "theme": kv.get("theme", "") if _THEME.match(kv.get("theme", "")) else "",
+            "before_remove": kv.get("before_remove", "").split() if _HOOK.match(kv.get("before_remove", "")) else [],
             # audience=admin: offered only to site admins (Diag); everyone still sees it if it is on their car
             "admin_only": kv.get("audience", "").strip().lower() == "admin",
             # pictures for the site's app page, files in the package folder: icon=icon.png, screens=a.png,b.png

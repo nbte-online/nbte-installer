@@ -225,6 +225,22 @@ class SshBootstrapTest(unittest.TestCase):
         self.assertEqual(len(os.listdir(self.bk)), 2)                 # update backup + removal backup, never merged
         self.assertTrue(any(os.path.exists(os.path.join(self.bk, d, "deck-qnx")) for d in os.listdir(self.bk)))
 
+    def test_an_app_takes_its_changes_back_before_it_is_removed(self):
+        s, dest = self.boot(FakeShellSSH()), os.path.join(self.car, "Deck")
+        with open(os.path.join(self.app, "nbtapp.ini"), "w") as fh:
+            fh.write("title=Test\nbefore_remove=undo-qnx restore\n")
+        for code in (1, 0):
+            with open(os.path.join(self.app, "undo-qnx"), "w") as fh:
+                fh.write("#!/bin/sh\n[ \"$1\" = restore ] || exit 0\necho no copy >&2\nexit %d\n" % code)
+            s.install("Deck", self.app, self.bk)
+            if code:
+                with self.assertRaisesRegex(nbt_apps.AppError, "not removed: no copy"):
+                    s.remove("Deck", self.bk)
+                self.assertTrue(os.path.exists(os.path.join(dest, "version.txt")))
+            else:
+                s.remove("Deck", self.bk)
+        self.assertFalse(os.path.exists(dest))
+
     def test_only_the_chosen_themes_go_to_the_car(self):
         for name in ("a--base.theme", "a--preview.png", "b--base.theme", "b--pictures.tar"):
             with open(os.path.join(self.app, name), "w") as fh:
