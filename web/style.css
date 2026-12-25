@@ -114,5 +114,5 @@ ol.todo li { margin: .3em 0; }
 .command button { min-height: 32px; padding: 0 12px; font-size: 13px; }
 /* the themes an app brings, in the app table */
 .looks { margin-top: 6px; max-width: 420px; } .looks summary { cursor: pointer; color: var(--sand); }
-.looks figure { display: inline-block; width: 108px; margin: 8px 8px 0 0; vertical-align: top; }
-.looks img { display: block; width: 100%; height: auto; } .looks figcaption { color: var(--text2); font-size: 13px; }
+.looks label.look { display: inline-block; width: 108px; margin: 8px 8px 0 0; vertical-align: top; }
+.looks img { display: block; width: 100%; height: auto; } .looks label.look span { display: flex; gap: 4px; align-items: center; color: var(--text2); font-size: 13px; }

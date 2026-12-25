@@ -44,6 +44,7 @@ A `packages/` folder next to `nbt_web.py` or `--catalog DIR` takes priority.
 6. **Pair with App Installer**: the same 6 digits on the page and on the car screen, Approve with the controller.
 7. **Apps**: install, update, remove and roll back, over Wi-Fi (every change waits for Approve) or over SSH.
    The Browser row also has **SSH: browser engine**: it downloads the engine from its author's release and installs it.
+   Before Themes is installed over SSH the page asks which themes to put on the unit; the rest take no space there.
    Below is **Community apps (NBTFoundry)**: apps by other people, not tested by us, downloaded from their release
    (needs App Installer 1.4.0 or newer; NBT Manager goes on first).
 

@@ -92,7 +92,7 @@ class State:
             rows = nbt_apps.merge(self.catalog, self.installed, env=self.env)
             for r in rows:
                 r["via_ssh"] = r["name"] in self.catalog
-                r["looks"] = nbt_eco.looks(self.catalog[r["name"]]["dir"]) if r["via_ssh"] else []
+                r["looks"] = nbt_eco.themes(self.catalog[r["name"]]["dir"]) if r["via_ssh"] else []
             return {"busy": self.job, "log": self.log[since:], "log_next": n, "progress": self.progress,
                     "code": self.code, "banner": self.banner, "rows": rows, "deck": self.deck_version,
                     "target": self.target, "paired": self.paired(), "ssh": {k: v for k, v in self.ssh.items()
@@ -306,8 +306,9 @@ def check_deps(action, name):
             S.say(T("Увага: від %s залежать %s - вони перестануть працювати") % (name, ", ".join(deps)))
 
 
-def job_app(action, name, via):
-    """Installs, removes or rolls back one app, over SSH or through Deck; backup and dependencies first."""
+def job_app(action, name, via, themes=None):
+    """Installs, removes or rolls back one app, over SSH or through Deck; backup and dependencies first. `themes`:
+    the chosen themes of the Themes app, over SSH only (Deck installs a package whole)."""
     check_deps(action, name)
     if via == "ssh":
         s = nbt_apps.SshBootstrap(S.ssh["host"], S.ssh["user"], S.ssh["password"], int(S.ssh["port"]), log=S.say)
@@ -317,7 +318,7 @@ def job_app(action, name, via):
                 c = S.catalog.get(name) or {}
                 if not c:
                     raise nbt_apps.AppError(T("%s немає в %s") % (name, S.catalog_dir))
-                s.install(name, c["dir"], BACKUP_ROOT)
+                s.install(name, c["dir"], BACKUP_ROOT, themes)
             elif action == "remove":
                 s.remove(name, BACKUP_ROOT)
             else:
@@ -739,7 +740,11 @@ def start_app(b):
     if action not in ("install", "remove", "rollback") or via not in ("deck", "ssh") \
             or not nbt_apps.NAME_RE.match(name):
         raise ValueError("action/name/via")
-    return S.run("%s %s (%s)" % (T(ACTION_UA[action]).capitalize(), name, via), lambda: job_app(action, name, via))
+    themes = b.get("themes") if via == "ssh" else None
+    if themes is not None and not (isinstance(themes, list) and all(isinstance(x, str) for x in themes)):
+        raise ValueError("themes")
+    return S.run("%s %s (%s)" % (T(ACTION_UA[action]).capitalize(), name, via),
+                 lambda: job_app(action, name, via, themes))
 
 
 SETTINGS = {"/api/target": set_target, "/api/ssh": set_ssh, "/api/clear": clear_banner, "/api/rescan": rescan_catalog}

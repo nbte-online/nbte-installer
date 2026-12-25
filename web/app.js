@@ -64,7 +64,10 @@ const TEXTS = {
         "Remove {what} over SSH from {host}": "Видалити {what} через SSH з {host}",
         "Install {what}": "Встановити {what}",
         "Remove {what}": "Видалити {what}",
-        "Themes inside: {n}": "Теми в комплекті: {n}",
+        "Themes to install over SSH: {n} of {all}, {mb} MB": "Теми для встановлення через SSH: {n} з {all}, {mb} МБ",
+        "Select all": "Вибрати всі",
+        "Clear all": "Зняти всі",
+        "Unticked themes leave the car at the next SSH install.": "Теми без позначки зникнуть з авто.",
         "Roll back {what}": "Відкотити {what}",
         "A name for this computer on the car": "Як назвати цей комп'ютер на авто",
         "Does not work in the emulator: {why}": "Не працює в емуляторі: {why}",
@@ -138,7 +141,10 @@ const TEXTS = {
         "Remove {what} over SSH from {host}": "Удалить {what} через SSH с {host}",
         "Install {what}": "Установить {what}",
         "Remove {what}": "Удалить {what}",
-        "Themes inside: {n}": "Темы в комплекте: {n}",
+        "Themes to install over SSH: {n} of {all}, {mb} MB": "Темы для установки через SSH: {n} из {all}, {mb} МБ",
+        "Select all": "Выбрать все",
+        "Clear all": "Снять все",
+        "Unticked themes leave the car at the next SSH install.": "Темы без отметки исчезнут из авто.",
         "Roll back {what}": "Откатить {what}",
         "A name for this computer on the car": "Как назвать этот компьютер на авто",
         "Does not work in the emulator: {why}": "Не работает в эмуляторе: {why}",
@@ -331,19 +337,44 @@ function renderStep() {
     $("next").className = done ? "" : "quiet";
 }
 
-// The themes an app brings, folded. The box is kept between the redraws of the table: pictures do not load again and
-// an open list stays open.
+// The themes an app brings, folded, each with a tick: over SSH only the ticked ones go to the car. The choice is
+// kept in this browser. The box is kept between the redraws of the table: pictures do not load
+// again and an open list stays open.
 const looksBoxes = new Map();
+const skippedThemes = (name) => new Set(JSON.parse(localStorage.getItem("nbt-skip-" + name) || "[]"));
+function chosenThemes(row) {
+    const skipped = skippedThemes(row.name);
+    return (row.looks || []).filter((look) => !skipped.has(look.id));
+}
 function looksOf(row) {
     if (!(row.looks || []).length) return "";
     const key = JSON.stringify([lang, row.name, row.local, row.looks]);
-    if (!looksBoxes.has(key))
-        looksBoxes.set(key, el("details", { class: "looks" },
-            el("summary", {}, t("Themes inside: {n}", { n: row.looks.length })),
-            ...row.looks.map((look) => el("figure", { title: look.about },
-                el("img", { src: "/look/" + row.name + "/" + look.preview, alt: look.title }),
-                el("figcaption", {}, look.title)))));
+    if (!looksBoxes.has(key)) looksBoxes.set(key, looksBox(row));
     return looksBoxes.get(key);
+}
+function looksBox(row) {
+    const summary = el("summary"), ticks = new Map();
+    const keep = () => {
+        const skipped = row.looks.filter((look) => !ticks.get(look.id).checked).map((look) => look.id);
+        localStorage.setItem("nbt-skip-" + row.name, JSON.stringify(skipped));
+        const chosen = chosenThemes(row), bytes = chosen.reduce((sum, look) => sum + look.bytes, 0);
+        summary.textContent = t("Themes to install over SSH: {n} of {all}, {mb} MB",
+            { n: chosen.length, all: row.looks.length, mb: (bytes / 1048576).toFixed(1) });
+    };
+    const setAll = (on) => { for (const tick of ticks.values()) tick.checked = on; keep(); };
+    const figures = row.looks.map((look) => {
+        const tick = el("input", { type: "checkbox" });
+        tick.onchange = keep;
+        tick.checked = !skippedThemes(row.name).has(look.id);
+        ticks.set(look.id, tick);
+        return el("label", { class: "look", title: look.about },
+            el("img", { src: "/look/" + row.name + "/" + look.preview, alt: "" }), el("span", {}, tick, look.title));
+    });
+    keep();
+    return el("details", { class: "looks" }, summary,
+        el("div", { class: "acts" }, el("button", { class: "quiet", onclick: () => setAll(true) }, t("Select all")),
+            el("button", { class: "quiet", onclick: () => setAll(false) }, t("Clear all"))),
+        ...figures, el("div", { class: "hint" }, t("Unticked themes leave the car at the next SSH install.")));
 }
 
 function renderApps() {
@@ -366,7 +397,10 @@ function renderApps() {
                btn(t("Roll back"), () => confirmWrite(t("Roll back {what}", what)) && api("/api/app", { action: "rollback", name: r.name }),
                    r.can_rollback && st.deck),
                btn(t("SSH: install"), () => confirmWrite(t("Install {what} over SSH to {host}", what)) &&
-                   api("/api/app", { action: "install", name: r.name, via: "ssh" }), r.via_ssh),
+                   api("/api/app", {
+                     action: "install", name: r.name, via: "ssh",
+                     ...((r.looks || []).length ? { themes: chosenThemes(r).map((look) => look.id) } : {}),
+                   }), r.via_ssh),
                btn(t("SSH: remove"), () => confirmWrite(t("Remove {what} over SSH from {host}", what)) &&
                    api("/api/app", { action: "remove", name: r.name, via: "ssh" }), true),
                r.name === "Browser" ? btn(t("SSH: browser engine"), () => confirmWrite(

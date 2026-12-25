@@ -74,6 +74,17 @@ def catalog(root, names=OURS, admin=False):
     return out
 
 
+def _runs_without_program(src_dir, names):
+    """Whether nbtapp.ini says that this package needs no plug-in: a theme, a web app, files for other apps."""
+    try:
+        meta = nbt_eco.load(src_dir) or {}
+    except ValueError:
+        return False
+    if meta.get("theme"):
+        return meta["theme"] + "--base.theme" in names
+    return bool(meta.get("headless")) or meta.get("web") in names
+
+
 def find_catalog(here):
     """the packages folder: next to the program (packaged build) or in the monorepo (../packages)"""
     for c in (os.path.join(here, "packages"), os.path.join(here, "..", "packages")):
@@ -266,13 +277,17 @@ class SshBootstrap:
         self.log("backup of %s on the car (%d files): %s" % (app, len(entries), bdir))
         return bdir
 
-    def install(self, app, src_dir, backup_root):
+    def install(self, app, src_dir, backup_root, themes=None):
+        """Writes the app folder, every file read back and compared. `themes`: the ids of the themes the owner wants;
+        files of the other ones are not sent, and the ones already on the car go once the new files are in place."""
         if not NAME_RE.match(app):
             raise AppError("bad app name %r" % app)
         names = sorted(n for n in os.listdir(src_dir) if os.path.isfile(os.path.join(src_dir, n))
                        and NAME_RE.match(n))
-        if app not in names:
+        if app not in names and not _runs_without_program(src_dir, names):
             raise AppError("%s has no %s binary" % (src_dir, app))
+        if themes is not None:
+            names = [n for n in names if not nbt_eco.theme_of(n) or nbt_eco.theme_of(n) in themes]
         dest = "%s/%s" % (self.plugins_dir, app)
         self._stop_daemons(app, dest, names)
         self.backup(app, backup_root)
@@ -295,8 +310,17 @@ class SshBootstrap:
             if os.access(os.path.join(src_dir, n), os.X_OK) or n == app or n.endswith("-qnx"):
                 self.run("chmod 755 %s" % _q(dest + "/" + n))
             self.log("  %-16s %7d bytes  verified (sha256 %s)" % (n, len(data), hashlib.sha256(data).hexdigest()[:12]))
+        if themes is not None:
+            self._drop_themes(dest, themes)
         self.run("for s in /bin/sync /usr/bin/sync /proc/boot/sync; do test -x $s && $s && break; done; true")
         self.log("%s installed in %s. Restart iDrive: hold the volume knob ~30 s." % (app, dest))
+
+    def _drop_themes(self, dest, themes):
+        """Removes the theme files the owner did not choose; install() has just copied the whole folder here."""
+        for n in self.listdir(dest):
+            if NAME_RE.match(n) and nbt_eco.theme_of(n) and nbt_eco.theme_of(n) not in themes:
+                self.run("rm -f %s" % _q(dest + "/" + n))
+                self.log("  %-16s removed (theme not chosen)" % n)
 
     def remove(self, app, backup_root):
         if not NAME_RE.match(app):

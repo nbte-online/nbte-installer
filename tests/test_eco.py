@@ -157,6 +157,18 @@ class EcoTest(unittest.TestCase):
             self.assertEqual(nbt_eco.looks(folder), [{"title": "A", "about": "First.", "preview": "a.png"}])
         self.assertEqual(nbt_eco.looks(folder), [])
 
+    def test_themes_are_listed_with_the_size_of_all_their_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            files = {"a--base.theme": "title\tA\nabout\tFirst.\npreview\ta.png\n", "a.png": "x", "a--red.theme": "xx",
+                     "a--pictures.tar": "xyz", "b--pictures.tar": "no base", "Themes": "app"}
+            for name, text in files.items():
+                with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                    f.write(text)
+            (row,) = nbt_eco.themes(folder)
+        self.assertEqual((row["id"], row["title"], row["about"]), ("a", "A", "First."))
+        self.assertEqual(row["bytes"], len(files["a--base.theme"]) + 5)
+        self.assertEqual([nbt_eco.theme_of(name) for name in ("a--red.theme", "Themes")], ["a", ""])
+
     @IN_MONOREPO
     def test_the_themes_app_shows_every_theme_it_ships(self):
         folder = os.path.join(REPO, "packages", "Themes")

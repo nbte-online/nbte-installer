@@ -127,7 +127,8 @@ class WebTest(unittest.TestCase):
         for name, data in (("ice--base.theme", look), ("ice.png", b"{}"), ("b.png", b"{}")):
             with open(os.path.join(folder, name), "wb") as f:
                 f.write(data)
-        self.assertEqual(self.state_()["rows"][0]["looks"], [{"title": "Ice", "about": "", "preview": "ice.png"}])
+        self.assertEqual(self.state_()["rows"][0]["looks"],
+                         [{"id": "ice", "title": "Ice", "about": "", "preview": "ice.png", "bytes": 26}])
         self.assertEqual(self.call("/look/RCDash/ice.png")[0], 200)
         for other in ("b.png", "RCDash", "../RCDash/ice.png", ""):
             self.assertEqual(self.call("/look/RCDash/" + other)[0], 404, other)

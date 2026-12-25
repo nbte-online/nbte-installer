@@ -225,6 +225,35 @@ class SshBootstrapTest(unittest.TestCase):
         self.assertEqual(len(os.listdir(self.bk)), 2)                 # update backup + removal backup, never merged
         self.assertTrue(any(os.path.exists(os.path.join(self.bk, d, "deck-qnx")) for d in os.listdir(self.bk)))
 
+    def test_only_the_chosen_themes_go_to_the_car(self):
+        for name in ("a--base.theme", "a--preview.png", "b--base.theme", "b--pictures.tar"):
+            with open(os.path.join(self.app, name), "w") as fh:
+                fh.write(name)
+        dest = os.path.join(self.car, "Deck")
+        s = self.boot(FakeShellSSH())
+        s.install("Deck", self.app, self.bk, ["a"])
+        self.assertEqual([n for n in sorted(os.listdir(dest)) if "--" in n], ["a--base.theme", "a--preview.png"])
+        self.assertIn("deck-qnx", os.listdir(dest))
+        s.install("Deck", self.app, self.bk, ["b"])
+        self.assertEqual([n for n in sorted(os.listdir(dest)) if "--" in n], ["b--base.theme", "b--pictures.tar"])
+        (copy,) = os.listdir(self.bk)
+        self.assertIn("a--base.theme", os.listdir(os.path.join(self.bk, copy)))
+
+    def test_a_package_with_one_theme_needs_no_program(self):
+        source = os.path.join(self.src, "Theme_amber")
+        os.makedirs(source)
+        for name, text in (("nbtapp.ini", "title=Amber\ntheme=amber\nheadless=yes\n"), ("version.txt", "1.0\n")):
+            with open(os.path.join(source, name), "w") as fh:
+                fh.write(text)
+        s = self.boot(FakeShellSSH())
+        with self.assertRaises(nbt_apps.AppError):
+            s.install("Theme_amber", source, self.bk)                 # says it is a theme, brings none
+        with open(os.path.join(source, "amber--base.theme"), "w") as fh:
+            fh.write("title\tAmber\n")
+        s.install("Theme_amber", source, self.bk)
+        self.assertIn("amber--base.theme", os.listdir(os.path.join(self.car, "Theme_amber")))
+        self.assertEqual(nbt_apps.catalog(self.src, None)["Theme_amber"]["meta"]["theme"], "amber")
+
     def test_helper_daemons_stopped_before_update(self):
         with open(os.path.join(self.app, "weatherd"), "wb") as fh:          # a helper not named *-qnx
             fh.write(b"\x7fELF helper")

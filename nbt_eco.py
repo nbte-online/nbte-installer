@@ -17,6 +17,7 @@
 
   load(app_dir)                     -> meta dict or None (apps without nbtapp.ini: third-party, no checks)
   plan_install(name, cat, installed, env) -> what is missing for installing name
+  themes(app_dir)                   -> the same themes as things to choose at an install over SSH: id, title, size
   looks(app_dir)                    -> the themes an app folder carries (Themes): title, sentence, preview picture
   dependents(name, cat, installed)  -> installed apps that need something only name provides
   describe(...)                     -> short Ukrainian text lines for the UI
@@ -44,6 +45,7 @@ def _list(v):
 
 
 _MEDIA = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,60}\.(png|jpg|jpeg|webp)$", re.I)
+_THEME = re.compile(r"^[a-z0-9][a-z0-9-]{0,18}$")
 _PAGE = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9._-]{0,57}\.html$")
 _COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 FEATURES_MAX, FEATURE_LENGTH = 8, 240      # what fits the app's page on the site
@@ -79,6 +81,8 @@ def parse(text):
             "headless": kv.get("headless", "").strip().lower() in ("1", "yes", "true", "on"),
             # web=index.html: pages the Browser app shows, no HMI plug-in either (sdk/docs/web-apps.md)
             "web": kv.get("web", "") if _PAGE.match(kv.get("web", "")) else "",
+            # theme=<id>: a package with one theme for the Themes app, made by `nbte theme pack`; no program in it
+            "theme": kv.get("theme", "") if _THEME.match(kv.get("theme", "")) else "",
             # audience=admin: offered only to site admins (Diag); everyone still sees it if it is on their car
             "admin_only": kv.get("audience", "").strip().lower() == "admin",
             # pictures for the site's app page, files in the package folder: icon=icon.png, screens=a.png,b.png
@@ -119,6 +123,28 @@ def looks(app_dir):
         return []
     found = [_look(os.path.join(app_dir, n)) for n in names]
     return [x for x in found if x and os.path.isfile(os.path.join(app_dir, x["preview"]))]
+
+
+def themes(app_dir):
+    """The themes of an app folder an install can leave out: id, title, about, preview and size of each. The files of a
+    theme all begin with its id and two dashes; its variants belong to it."""
+    found = {}
+    try:
+        names = sorted(n for n in os.listdir(app_dir) if "--" in n)
+    except OSError:
+        return []
+    for name in names:
+        theme_id, _dashes, rest = name.partition("--")
+        row = found.setdefault(theme_id, {"id": theme_id, "title": "", "about": "", "preview": "", "bytes": 0})
+        row["bytes"] += os.path.getsize(os.path.join(app_dir, name))
+        if rest == "base.theme":
+            row.update(_look(os.path.join(app_dir, name)) or {})
+    return [row for row in found.values() if row["title"]]
+
+
+def theme_of(name):
+    """The id of the theme a package file belongs to, "" for a file of the app itself."""
+    return name.partition("--")[0] if "--" in name else ""
 
 
 def load(app_dir):
