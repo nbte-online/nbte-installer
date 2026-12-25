@@ -74,6 +74,11 @@ def catalog(root, names=OURS, admin=False):
     return out
 
 
+def restart_note(app):
+    """The end of the log line: the Themes app sees a theme's own package at once, the rest needs a restart."""
+    return "Open Themes on iDrive." if app.startswith("Theme_") else "Restart iDrive: hold the volume knob ~30 s."
+
+
 def _runs_without_program(src_dir, names):
     """Whether nbtapp.ini says that this package needs no plug-in: a theme, a web app, files for other apps."""
     try:
@@ -313,7 +318,7 @@ class SshBootstrap:
         if themes is not None:
             self._drop_themes(dest, themes)
         self.run("for s in /bin/sync /usr/bin/sync /proc/boot/sync; do test -x $s && $s && break; done; true")
-        self.log("%s installed in %s. Restart iDrive: hold the volume knob ~30 s." % (app, dest))
+        self.log("%s installed in %s. %s" % (app, dest, restart_note(app)))
 
     def _drop_themes(self, dest, themes):
         """Removes the theme files the owner did not choose; install() has just copied the whole folder here."""
@@ -334,4 +339,4 @@ class SshBootstrap:
         self.run("rm -rf %s" % _q(dest))
         if self.exists(dest):
             raise AppError("%s is still there" % dest)
-        self.log("%s removed. Restart iDrive: hold the volume knob ~30 s." % app)
+        self.log("%s removed. %s" % (app, restart_note(app)))

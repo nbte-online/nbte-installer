@@ -277,10 +277,13 @@ def job_refresh():
     return T("App Installer %s на авто, застосунків: %d") % (deck, len(apps))
 
 
-def done(text, refresh=True):
-    """Ends a job that changed the unit: shows the reboot banner and refreshes the app list."""
+def done(text, refresh=True, restart=True):
+    """Ends a job that changed the unit: shows the reboot banner (a theme's own package needs none), refreshes the list."""
     with S.lock:
-        S.banner = {"kind": "reboot", "text": text + T(" Щоб зміни підхопились, перезапусти iDrive: утримуй ручку гучності ~30 с.")}
+        S.banner = {"kind": "ok", "text": text}
+        if restart:
+            S.banner = {"kind": "reboot", "text":
+                        text + T(" Щоб зміни підхопились, перезапусти iDrive: утримуй ручку гучності ~30 с.")}
     if refresh:
         try:
             job_refresh()
@@ -325,7 +328,8 @@ def job_app(action, name, via, themes=None):
                 raise nbt_apps.AppError(T("через SSH можна лише встановити або видалити (відкат = встановити папку з бекапу)"))
         finally:
             s.close()
-        return done(T("%s: %s через SSH готово.") % (name, T(ACTION_UA[action])), refresh=False)
+        return done(T("%s: %s через SSH готово.") % (name, T(ACTION_UA[action])), refresh=False,
+                    restart=not name.startswith("Theme_"))
     a = S.deck_args()
     if action == "install":
         c = S.catalog.get(name)
@@ -339,7 +343,7 @@ def job_app(action, name, via, themes=None):
                                   T("Видалення") if action == "remove" else T("Відкат"))
     else:
         raise dc.DeckError(T("невідома дія %s") % action)
-    return done(T("%s: %s готово.") % (name, T(ACTION_UA[action])))
+    return done(T("%s: %s готово.") % (name, T(ACTION_UA[action])), restart=not name.startswith("Theme_"))
 
 
 def job_engine():
