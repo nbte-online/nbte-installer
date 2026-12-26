@@ -41,6 +41,7 @@ import nbt_engine  # noqa: E402
 import nbt_fetch  # noqa: E402
 import nbt_foundry  # noqa: E402
 import nbt_netfind  # noqa: E402
+import nbt_themes  # noqa: E402
 import nbt_web_texts  # noqa: E402
 
 WEB = os.path.join(HERE, "web")
@@ -344,6 +345,24 @@ def job_app(action, name, via, themes=None):
     else:
         raise dc.DeckError(T("невідома дія %s") % action)
     return done(T("%s: %s готово.") % (name, T(ACTION_UA[action])), restart=not name.startswith("Theme_"))
+
+
+def job_themes():
+    """All our separate themes the unit lacks or has in an older version, over one SSH session (nbt_themes)."""
+    session = nbt_apps.SshBootstrap(S.ssh["host"], S.ssh["user"], S.ssh["password"], int(S.ssh["port"]), log=S.say)
+    session.connect()
+    try:
+        names = nbt_themes.install_missing(session, S.catalog, BACKUP_ROOT, dc.progress, T)
+    finally:
+        session.close()
+    with S.lock:
+        for name in names if S.installed is not None else ():
+            row = S.installed.setdefault(name, {"backups": 0})
+            row.update(version=S.catalog[name]["version"], gone=False)
+    if not names:
+        return done(T("Усі теми вже на авто."), refresh=False, restart=False)
+    return done(T("Теми встановлено: %d. Відкрий Themes на iDrive і вибери.") % len(names), refresh=False,
+                restart=False)
 
 
 def job_engine():
@@ -763,6 +782,7 @@ JOBS = {
     "/api/app": start_app,
     "/api/foundry": lambda b: S.run(T("Застосунок спільноти %s") % b["id"], lambda: job_foundry(b["id"])),
     "/api/engine": lambda _b: S.run(T("Рушій браузера через SSH на %s") % S.ssh["host"], job_engine),
+    "/api/themes": lambda _b: S.run(T("Усі теми через SSH на %s") % S.ssh["host"], job_themes),
     "/api/ssh/test": lambda _b: S.run(T("SSH-вхід %s") % S.ssh["host"],
                                       lambda: ssh_login(S.ssh["host"], int(S.ssh["port"]))),
 }

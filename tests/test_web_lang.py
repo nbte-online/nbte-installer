@@ -43,6 +43,7 @@ def source_texts():
     first = lambda item: item[0] if isinstance(item, tuple) else item      # noqa: E731
     texts = list(worded_calls(os.path.join(INST, "nbt_web.py"), "T"))
     texts += worded_calls(os.path.join(INST, "nbt_eco.py"), "tr")
+    texts += worded_calls(os.path.join(INST, "nbt_themes.py"), "tr")
     texts += list(nbt_web.ACTION_UA.values())
     texts += nbt_eco.ENV.values()
     for step in nbt_web.STEPS:

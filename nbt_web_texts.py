@@ -67,6 +67,17 @@ _TEXTS = {
     "Увага: %s працює лише коли є %s": ("Note: %s works only when there is %s", "Внимание: %s работает только когда есть %s"),
     "Увага: від %s залежать %s - вони перестануть працювати": (
         "Note: %s is needed by %s - they will stop working", "Внимание: от %s зависят %s - они перестанут работать"),
+    "Усі теми через SSH на %s": ("All themes over SSH to %s", "Все темы через SSH на %s"),
+    "Усі теми вже на авто.": ("All themes are already on the car.", "Все темы уже на авто."),
+    "Теми встановлено: %d. Відкрий Themes на iDrive і вибери.": (
+        "Themes installed: %d. Open Themes on iDrive and pick one.",
+        "Установлено тем: %d. Открой Themes на iDrive и выбери."),
+    "Спершу встанови або онови застосунок Themes: ці теми працюють у ньому": (
+        "Install or update the Themes app first: these themes work inside it",
+        "Сначала установи или обнови приложение Themes: эти темы работают в нём"),
+    "Мало місця на блоці: треба %d МБ, вільно %d МБ": (
+        "Not enough room on the unit: %d MB needed, %d MB free",
+        "Мало места на блоке: нужно %d МБ, свободно %d МБ"),
     "%s немає в %s": ("%s is missing in %s", "%s нет в %s"),
     "через SSH можна лише встановити або видалити (відкат = встановити папку з бекапу)": (
         "over SSH only install or remove is possible (rollback = install the folder from the backup)",

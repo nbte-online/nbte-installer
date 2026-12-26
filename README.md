@@ -45,6 +45,7 @@ A `packages/` folder next to `nbt_web.py` or `--catalog DIR` takes priority.
 7. **Apps**: install, update, remove and roll back, over Wi-Fi (every change waits for Approve) or over SSH.
    The Browser row also has **SSH: browser engine**: it downloads the engine from its author's release and installs it.
    Before Themes is installed over SSH the page asks which themes to put on the unit; the rest take no space there.
+   **SSH: install all themes** in the "More themes" row adds every separate theme the unit does not have yet.
    Below is **Community apps (NBTFoundry)**: apps by other people, not tested by us, downloaded from their release
    (needs App Installer 1.4.0 or newer; NBT Manager goes on first).
 

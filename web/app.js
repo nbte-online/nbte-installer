@@ -65,6 +65,8 @@ const TEXTS = {
         "Install {what}": "Встановити {what}",
         "Remove {what}": "Видалити {what}",
         "More themes ({n})": "Ще теми ({n})",
+        "SSH: install all themes": "SSH: встановити всі теми",
+        "Install all themes over SSH to {host}": "Встановити всі теми через SSH на {host}",
         "Themes to install over SSH: {n} of {all}, {mb} MB": "Теми для встановлення через SSH: {n} з {all}, {mb} МБ",
         "Select all": "Вибрати всі",
         "Clear all": "Зняти всі",
@@ -143,6 +145,8 @@ const TEXTS = {
         "Install {what}": "Установить {what}",
         "Remove {what}": "Удалить {what}",
         "More themes ({n})": "Ещё темы ({n})",
+        "SSH: install all themes": "SSH: установить все темы",
+        "Install all themes over SSH to {host}": "Установить все темы через SSH на {host}",
         "Themes to install over SSH: {n} of {all}, {mb} MB": "Темы для установки через SSH: {n} из {all}, {mb} МБ",
         "Select all": "Выбрать все",
         "Clear all": "Снять все",
@@ -383,8 +387,13 @@ function looksBox(row) {
 function themesRow(count) {
     const open = localStorage.getItem("nbt-themes-open") === "1";
     const toggle = () => { localStorage.setItem("nbt-themes-open", open ? "0" : "1"); renderApps(); };
-    return el("tr", {}, el("td", { colspan: "6" }, el("button", { class: "quiet", onclick: toggle },
-        (open ? "▾ " : "▸ ") + t("More themes ({n})", { n: count }))));
+    const all = el("button", { onclick: () => confirmWrite(
+        t("Install all themes over SSH to {host}", { host: st.ssh.host })) && api("/api/themes", {}) },
+        t("SSH: install all themes"));
+    all.disabled = !!st.busy;
+    return el("tr", {}, el("td", { colspan: "6" }, el("div", { class: "acts" },
+        el("button", { class: "quiet", onclick: toggle },
+            (open ? "▾ " : "▸ ") + t("More themes ({n})", { n: count })), all)));
 }
 
 function renderApps() {
