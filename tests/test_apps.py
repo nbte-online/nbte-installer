@@ -131,6 +131,21 @@ class CatalogTest(unittest.TestCase):
             self.assertEqual(cat["HeroSwap"]["version"], "dev")
             self.assertIn("OtherApp", nbt_apps.catalog(t, names=None))
 
+    def test_theme_packages_come_after_the_apps(self):
+        with tempfile.TemporaryDirectory() as root:
+            for name, text in (("Theme_gold", "title=Gold\ntheme=gold\nheadless=yes\n"),
+                               ("Theme_fake", "title=No theme\nheadless=yes\n"),
+                               ("UiLab", "title=UI Lab\nheadless=yes\n")):
+                os.makedirs(os.path.join(root, name))
+                with open(os.path.join(root, name, "nbtapp.ini"), "w", encoding="utf-8") as f:
+                    f.write(text)
+                with open(os.path.join(root, name, "version.txt"), "w", encoding="utf-8") as f:
+                    f.write("1.0.0\n")
+            cat = nbt_apps.catalog(root)
+        self.assertEqual(sorted(cat), ["Theme_gold", "UiLab"])
+        rows = nbt_apps.merge(cat, {"Theme_of_a_user": {"version": "1.0", "backups": 0, "gone": False}})
+        self.assertEqual([(r["name"], r["theme"]) for r in rows], [("UiLab", False), ("Theme_gold", True)])
+
     def test_catalog_takes_a_web_app_with_its_page(self):
         with tempfile.TemporaryDirectory() as root:
             for name in ("Dial", "Empty"):

@@ -64,6 +64,7 @@ const TEXTS = {
         "Remove {what} over SSH from {host}": "Видалити {what} через SSH з {host}",
         "Install {what}": "Встановити {what}",
         "Remove {what}": "Видалити {what}",
+        "More themes ({n})": "Ще теми ({n})",
         "Themes to install over SSH: {n} of {all}, {mb} MB": "Теми для встановлення через SSH: {n} з {all}, {mb} МБ",
         "Select all": "Вибрати всі",
         "Clear all": "Зняти всі",
@@ -141,6 +142,7 @@ const TEXTS = {
         "Remove {what} over SSH from {host}": "Удалить {what} через SSH с {host}",
         "Install {what}": "Установить {what}",
         "Remove {what}": "Удалить {what}",
+        "More themes ({n})": "Ещё темы ({n})",
         "Themes to install over SSH: {n} of {all}, {mb} MB": "Темы для установки через SSH: {n} из {all}, {mb} МБ",
         "Select all": "Выбрать все",
         "Clear all": "Снять все",
@@ -377,11 +379,21 @@ function looksBox(row) {
         ...figures, el("div", { class: "hint" }, t("Unticked themes leave the car at the next SSH install.")));
 }
 
+// Our themes that are packages of their own come last in the list, folded: the row above them opens and closes them.
+function themesRow(count) {
+    const open = localStorage.getItem("nbt-themes-open") === "1";
+    const toggle = () => { localStorage.setItem("nbt-themes-open", open ? "0" : "1"); renderApps(); };
+    return el("tr", {}, el("td", { colspan: "6" }, el("button", { class: "quiet", onclick: toggle },
+        (open ? "▾ " : "▸ ") + t("More themes ({n})", { n: count }))));
+}
+
 function renderApps() {
     const tb = $("apps").tBodies[0];
     tb.replaceChildren();
-    const busy = !!st.busy;
+    const busy = !!st.busy, themes = st.rows.filter((r) => r.theme);
     for (const r of st.rows) {
+        if (r === themes[0]) tb.append(themesRow(themes.length));
+        if (r.theme && !r.car && localStorage.getItem("nbt-themes-open") !== "1") continue;
         const btn = (label, fn, ok) => { const b = el("button", { onclick: fn }, label); b.disabled = busy || !ok; return b; };
         const what = { what: r.name, host: st.ssh.host };
         tb.append(el("tr", {},

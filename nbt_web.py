@@ -92,7 +92,7 @@ class State:
             rows = nbt_apps.merge(self.catalog, self.installed, env=self.env)
             for r in rows:
                 r["via_ssh"] = r["name"] in self.catalog
-                r["looks"] = nbt_eco.themes(self.catalog[r["name"]]["dir"]) if r["via_ssh"] else []
+                r["looks"] = nbt_eco.themes(self.catalog[r["name"]]["dir"]) if r["via_ssh"] and not r["theme"] else []
             return {"busy": self.job, "log": self.log[since:], "log_next": n, "progress": self.progress,
                     "code": self.code, "banner": self.banner, "rows": rows, "deck": self.deck_version,
                     "target": self.target, "paired": self.paired(), "ssh": {k: v for k, v in self.ssh.items()

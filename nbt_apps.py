@@ -24,10 +24,16 @@ def app_folder(app):
 
 OURS = ("Apps", "Deck", "RCDash", "HeroSwap", "RCBridge", "NetLink", "Weather", "UiLab", "PlayNav", "HudTach", "Diag", "Browser", "Telegram", "EngineMon", "Themes")     # built in this repo; the rest of packages is third-party
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,30}$")
+THEME_PREFIX = "Theme_"                 # a theme of its own: files for the Themes app, no program
 
 
 class AppError(Exception):
     pass
+
+
+def is_theme(name, meta):
+    """A theme package: built in this repo too, but kept out of OURS because a new theme is no new app."""
+    return name.startswith(THEME_PREFIX) and bool((meta or {}).get("theme"))
 
 
 # ---- catalog ---------------------------------------------------------------------------------------------------
@@ -43,13 +49,15 @@ def _title(app_dir, name):
 
 def catalog(root, names=OURS, admin=False):
     """{name: {"dir", "version", "title"}} for app folders under root that have <App>.manifest and <App> binary, or
-    nbtapp.ini headless=yes or web=<page>. audience=admin apps (Diag) only with admin=True."""
+    nbtapp.ini headless=yes or web=<page>. Theme packages come along with OURS. audience=admin apps (Diag) only with
+    admin=True."""
     out = {}
     if not root or not os.path.isdir(root):
         return out
     for name in sorted(os.listdir(root)):
         d = os.path.join(root, name)
-        if names is not None and name not in names:
+        maybe_theme = names is OURS and name.startswith(THEME_PREFIX)
+        if names is not None and name not in names and not maybe_theme:
             continue
         if not NAME_RE.match(name) or not os.path.isdir(d):
             continue
@@ -57,6 +65,8 @@ def catalog(root, names=OURS, admin=False):
             meta = nbt_eco.load(d)
         except ValueError:
             meta = None                                        # broken nbtapp.ini: treat as an app without one
+        if maybe_theme and not is_theme(name, meta):
+            continue
         plugin = os.path.isfile(os.path.join(d, name + ".manifest")) and os.path.isfile(os.path.join(d, name))
         page = (meta or {}).get("web")
         if not plugin and not (meta or {}).get("headless") and not (page and os.path.isfile(os.path.join(d, page))):
@@ -137,13 +147,14 @@ def parse_features(text):
 
 
 def merge(cat, installed, show_all=False, env=None):
-    """rows sorted: ours first. installed=None means not connected yet. env: capabilities seen on the spot
+    """rows sorted: ours first, themes last. installed=None means not connected yet. env: capabilities seen on the spot
     (nbt_eco.env_from_info). Each row carries "needs": dependency lines from nbtapp.ini (nbt_eco.describe)."""
     rows = []
     names = set(cat)
     if installed is not None:
         names |= set(installed) if show_all else set(n for n in installed if n in OURS)
-    for n in sorted(names, key=lambda x: (x not in OURS, x.lower())):
+    themes = {n for n in cat if is_theme(n, cat[n].get("meta"))}
+    for n in sorted(names, key=lambda x: (x in themes, x not in OURS, x.lower())):
         c = cat.get(n)
         i = installed.get(n) if installed is not None else None
         gone = bool(i and i.get("gone"))
@@ -164,6 +175,7 @@ def merge(cat, installed, show_all=False, env=None):
             state = NEWER if nbt_eco.vcmp(i["version"], c["version"]) == 1 else UPDATE
         rows.append({
             "name": n,
+            "theme": n in themes,
             "title": c["title"] if c else "",
             "local": c["version"] if c else "",
             "car": ("" if i is None or gone else (i["version"] or "(no version)")),
