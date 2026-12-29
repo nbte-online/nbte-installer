@@ -1,0 +1,2 @@
+# The program compares these files with a pinned sha256: git on Windows must not change their line ends.
+nbtf-keys/*.pem -text
