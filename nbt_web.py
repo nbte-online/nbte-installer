@@ -24,6 +24,7 @@ import os
 import platform
 import secrets
 import socket
+import ssl
 import sys
 import tempfile
 import threading
@@ -63,7 +64,8 @@ class State:
         self.lock = threading.Lock()
         self.catalog_dir = catalog_dir
         self.remote = False                          # True: the catalog is the cache of our apps from nbte.online
-        self.catalog = nbt_apps.catalog(catalog_dir)
+        self.catalog = {}
+        self.read_catalog()
         self.log, self.progress, self.code, self.banner = [], None, None, None
         self.job, self.installed, self.deck_version = None, None, None
         self.env = {}
@@ -74,6 +76,11 @@ class State:
         self.lang = "en"                     # the page says its language with every request (X-Lang)
         self.target = {"mode": "wifi", "host": WIFI_HOST, "port": dc.PORT}
         self.ssh = {"host": ENET_HOST, "user": DEFAULT_USER, "password": DEFAULT_PASS, "port": 22}
+
+    def read_catalog(self):
+        """The app folders again. The cache holds only what nbte.online lists, so all of it is shown: an app that is
+        newer than this program must not be missing here."""
+        self.catalog = nbt_apps.catalog(self.catalog_dir, **({"names": None} if self.remote else {}))
 
     # ---- output ----
     def say(self, *a, **_k):
@@ -192,10 +199,50 @@ def ssh_login(host, port=22):
 BASE_APPS = ("Deck", "NetLink")                # App Installer + Internet app: everything else goes on in step 3
 def fetch_apps():
     """our apps from nbte.online into the cache (nbt_fetch), then the catalog is read again"""
-    got = nbt_fetch.sync(S.catalog_dir, log=S.say)
+    failed = []
+    got = nbt_fetch.sync(S.catalog_dir, log=S.say, failed=failed)
     with S.lock:
-        S.catalog = nbt_apps.catalog(S.catalog_dir)
+        S.read_catalog()
+    if failed:
+        S.say(T("(не завантажилось: %s)") % ", ".join(failed))
     return T("Застосунки з %s: %s") % (nbt_fetch.CLOUD, ", ".join(got) if got else T("усе вже є"))
+
+
+def use_bundled_certificates():
+    """A packaged Python looks for certificate authorities where they were on the build machine. When there are none
+    on this computer, https goes by the list of certifi, which the packaged program carries."""
+    paths = ssl.get_default_verify_paths()
+    if paths.cafile or paths.capath or ssl.create_default_context().cert_store_stats()["x509_ca"]:
+        return
+    try:
+        import certifi
+    except ImportError:
+        return
+    os.environ["SSL_CERT_FILE"] = certifi.where()
+
+
+def self_check(cache):
+    """--self-check: fetches every app of nbte.online and opens the files the program carries; no car, no page.
+    The release build runs it, so a program that cannot show all the apps is not published. Returns the exit code."""
+    for name in ("index.html", "app.js"):
+        if not os.path.isfile(os.path.join(WEB, name)):
+            print("missing: web/" + name)
+            return 1
+    for which in nbt_foundry.KEYS:
+        nbt_foundry.key(which)
+    failed = []
+    try:
+        nbt_fetch.sync(cache, failed=failed)
+        listed = nbt_fetch.index()
+    except nbt_fetch.FetchError as e:
+        print("not fetched: %s" % e)
+        return 1
+    state = State(cache)
+    state.remote = True
+    state.read_catalog()
+    missing = [a["name"] for a in listed if a["name"] not in state.catalog]
+    print("%d apps listed; failed: %s; missing: %s" % (len(state.catalog), failed or "none", missing or "none"))
+    return 1 if failed or missing or not state.catalog else 0
 
 
 def job_setup():
@@ -738,7 +785,7 @@ def clear_banner(_b):
 
 def rescan_catalog(_b):
     with S.lock:
-        S.catalog = nbt_apps.catalog(S.catalog_dir)
+        S.read_catalog()
 
 
 def start_step(b):
@@ -773,6 +820,7 @@ def start_app(b):
 SETTINGS = {"/api/target": set_target, "/api/ssh": set_ssh, "/api/clear": clear_banner, "/api/rescan": rescan_catalog}
 
 JOBS = {
+    "/api/fetch": lambda _b: S.run(T("Застосунки з %s") % nbt_fetch.CLOUD, fetch_apps),
     "/api/step": start_step,
     "/api/setup": lambda _b: S.run(T("Підготовка: %s через SSH на %s") % (" + ".join(BASE_APPS), S.ssh["host"]),
                                    job_setup),
@@ -824,13 +872,19 @@ def main(argv=None):
     ap.add_argument("--catalog", help="folder with app folders (default: packages next to the program / repo, "
                                       "else our apps downloaded from nbte.online into ~/nbt-backup/packages)")
     ap.add_argument("--emulator", action="store_true", help="aim at the running emulator instead of a car")
+    ap.add_argument("--self-check", action="store_true",
+                    help="download the apps from nbte.online, check that all of them are listed, and exit")
     ap.add_argument("--deck-config", help="paired head units file (default ~/.config/nbtdeck/devices.json)")
     a = ap.parse_args(argv)
+    use_bundled_certificates()
+    if a.self_check:
+        return self_check(a.catalog or nbt_fetch.CACHE)
     if a.deck_config:
         dc.CONFIG = a.deck_config
     catalog = a.catalog or nbt_apps.find_catalog(HERE)
     S = State(catalog or nbt_fetch.CACHE)
     S.remote = not catalog                           # no packages here: our apps come from nbte.online
+    S.read_catalog()
     if a.emulator:
         aim_at_emulator(S)
     install_hooks(S)

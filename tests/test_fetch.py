@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """test_fetch.py - nbt_fetch against a local HTTP server that plays nbte.online (/v1/apps + packages)."""
+import contextlib
 import hashlib
 import http.server
+import io
 import json
 import os
 import shutil
@@ -10,12 +12,14 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import deck_client as dc  # noqa: E402
 import nbt_apps  # noqa: E402
 import nbt_fetch  # noqa: E402
+import nbt_web  # noqa: E402
 
 
 def make_app(root, name, version):
@@ -132,6 +136,35 @@ class FetchTest(unittest.TestCase):
             with self.assertRaises(nbt_fetch.FetchError, msg=rel):
                 nbt_fetch.unpack(blob, dest)
             self.assertFalse(os.path.exists(os.path.join(self.tmp, "evil")))
+
+    def test_one_app_that_fails_does_not_keep_the_others_away(self):
+        """0.1.0 stopped at the first package it could not take, and every app after it was missing."""
+        for name in ("Deck", "Telegram", "Weather"):
+            self.site.add(make_app(self.src, name, "1.0.0"), name)
+        self.site.index[1]["sha256"] = "0" * 64
+        failed = []
+        got = nbt_fetch.sync(self.cache, log=self.log.append, base=self.site.base, failed=failed)
+        self.assertEqual((got, failed), (["Deck", "Weather"], ["Telegram"]))
+        self.assertEqual(sorted(os.listdir(self.cache)), ["Deck", "Weather"])
+
+    def test_an_app_newer_than_the_installer_is_listed(self):
+        """HudTach was missing in 0.1.0: the names were fixed in the program (nbte-hudtach issue 1)."""
+        self.site.add(make_app(self.src, "BrandNew", "1.0.0"), "BrandNew")
+        self.sync()
+        state = nbt_web.State(self.cache)
+        self.assertNotIn("BrandNew", state.catalog)                  # a packages folder: third-party stays out
+        state.remote = True
+        state.read_catalog()
+        self.assertEqual(state.catalog["BrandNew"]["version"], "1.0.0")
+
+    def test_self_check_fails_when_an_app_does_not_come(self):
+        """The release build stops on it."""
+        for name in ("Deck", "Weather"):
+            self.site.add(make_app(self.src, name, "1.0.0"), name)
+        with mock.patch.object(nbt_fetch, "CLOUD", self.site.base), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(nbt_web.self_check(self.cache), 0)
+            self.site.index[1].update(version="2.0.0")
+            self.assertEqual(nbt_web.self_check(self.cache), 1)
 
     def test_offline_is_a_fetch_error(self):
         self.site.close()

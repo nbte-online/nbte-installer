@@ -1,2 +1,4 @@
 # NBT Evo sshd is OpenSSH 5.2: host key ssh-rsa (SHA-1) only. paramiko 5 dropped ssh-rsa -> "no acceptable host key".
 paramiko>=3.4,<5
+# Certificate authorities for the packaged program on a computer where Python finds none (MPL-2.0).
+certifi

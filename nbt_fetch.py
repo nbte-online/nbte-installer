@@ -91,34 +91,52 @@ def _version_in(d):
         return None
 
 
-def sync(cache=CACHE, log=print, base=None):
-    """Brings the cache up to the cloud's versions of our apps; returns the names it downloaded."""
+def _fetch_app(app, cache, base):
+    """One app of the list: download, check against the list, unpack beside the old copy and swap it in."""
+    name, version = app["name"], app["version"]
+    dest = os.path.join(cache, name)
+    blob = _get("%s/v1/apps/%s/%s.pkg" % (base, name, version), MAX_PKG)
+    if len(blob) != app.get("bytes") or hashlib.sha256(blob).hexdigest() != app.get("sha256"):
+        raise FetchError("%s %s: the download does not match the list (size or sha256)" % (name, version))
+    tmp = tempfile.mkdtemp(prefix="." + name + "-", dir=cache)
+    try:
+        pname, pversion = unpack(blob, tmp)
+        if pname != name or (pversion and pversion != version[:16]):
+            raise FetchError("%s %s: the package says %s %s" % (name, version, pname, pversion))
+        old = dest + ".old"
+        shutil.rmtree(old, ignore_errors=True)
+        if os.path.exists(dest):
+            os.rename(dest, old)
+        os.rename(tmp, dest)
+        shutil.rmtree(old, ignore_errors=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def sync(cache=CACHE, log=print, base=None, failed=None):
+    """Brings the cache up to the cloud's versions of our apps; returns the names it downloaded.
+
+    One app that cannot be fetched does not keep the others away: its name goes into the list `failed` and the rest
+    go on. FetchError only when the list itself cannot be read, or when nothing came and something failed."""
     base = (base or CLOUD).rstrip("/")
     os.makedirs(cache, exist_ok=True)
-    got = []
-    for a in index(base):
-        name, version = a["name"], a["version"]
-        dest = os.path.join(cache, name)
-        if not _safe(name) or "/" in name:
-            raise FetchError("app name %r" % name)
-        if _version_in(dest) == version:
-            continue
-        log("  %s %s: %s" % (name, version, base))
-        blob = _get("%s/v1/apps/%s/%s.pkg" % (base, name, version), MAX_PKG)
-        if len(blob) != a.get("bytes") or hashlib.sha256(blob).hexdigest() != a.get("sha256"):
-            raise FetchError("%s %s: the download does not match the list (size or sha256)" % (name, version))
-        tmp = tempfile.mkdtemp(prefix="." + name + "-", dir=cache)
+    got, errors = [], []
+    for app in index(base):
+        name, version = app["name"], app["version"]
         try:
-            pname, pversion = unpack(blob, tmp)
-            if pname != name or (pversion and pversion != version[:16]):
-                raise FetchError("%s %s: the package says %s %s" % (name, version, pname, pversion))
-            old = dest + ".old"
-            shutil.rmtree(old, ignore_errors=True)
-            if os.path.exists(dest):
-                os.rename(dest, old)
-            os.rename(tmp, dest)
-            shutil.rmtree(old, ignore_errors=True)
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+            if not _safe(name) or "/" in name:
+                raise FetchError("app name %r" % name)
+            if _version_in(os.path.join(cache, name)) == version:
+                continue
+            log("  %s %s: %s" % (name, version, base))
+            _fetch_app(app, cache, base)
+        except FetchError as e:
+            log("  ! %s" % e)
+            errors.append(e)
+            if failed is not None:
+                failed.append(name)
+            continue
         got.append(name)
+    if errors and not got:
+        raise errors[0]
     return got

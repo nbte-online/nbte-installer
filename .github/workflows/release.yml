@@ -31,11 +31,16 @@ jobs:
         shell: bash
         run: |
           python -m pip install -r requirements.txt pyinstaller
-          python -m PyInstaller --onefile --name nbte-installer --add-data "web${{ runner.os == 'Windows' && ';' || ':' }}web" nbt_web.py
+          python -m PyInstaller --onefile --name nbte-installer --collect-data certifi \
+            --add-data "web${{ runner.os == 'Windows' && ';' || ':' }}web" \
+            --add-data "nbtf-keys${{ runner.os == 'Windows' && ';' || ':' }}nbtf-keys" nbt_web.py
       - name: Smoke test
         shell: bash
         run: |
           ./dist/nbte-installer --help > /dev/null
+          # The real list with the real downloads: 0.1.0 passed --help and still did not show every app.
+          # No certificates of the build machine: the owner's computer may have none where this Python looks.
+          SSL_CERT_FILE=/nonexistent SSL_CERT_DIR=/nonexistent ./dist/nbte-installer --self-check --catalog "$RUNNER_TEMP/apps"
       - name: Pack
         shell: bash
         run: |

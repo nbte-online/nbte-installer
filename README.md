@@ -25,11 +25,14 @@ macOS: the file is not signed, so the first time right-click it -> Open. Checksu
 ## Run from source
 
 ```sh
-python3 -m pip install -r requirements.txt     # paramiko only
+python3 -m pip install -r requirements.txt     # paramiko, certifi
 python3 nbt_web.py                             # opens http://127.0.0.1:8790 in the browser
 ```
 
 The installer downloads the apps from nbte.online into `~/nbt-backup/packages` and checks the sha256 of every file.
+It shows every app the site lists, also one that is newer than the installer. The list is read at the start;
+**Update the list from nbte.online** on the Apps page reads it again. An app that fails to download is named in the log
+and the others still come.
 A `packages/` folder next to `nbt_web.py` or `--catalog DIR` takes priority.
 
 ## The steps on the page

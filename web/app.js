@@ -33,6 +33,7 @@ const TEXTS = {
         "(unchanged)": "(без змін)",
         "Save": "Зберегти",
         "Read installed apps": "Прочитати встановлені застосунки",
+        "Update the list from nbte.online": "Оновити список з nbte.online",
         "Community apps (NBTFoundry)": "Застосунки спільноти (NBTFoundry)",
         "Made by other people; we have not tested them.": "Їх зробили інші люди, ми не перевіряли.",
         "From the author's release, signature checked in the car.": "З релізу автора; підпис звіряє авто.",
@@ -113,6 +114,7 @@ const TEXTS = {
         "(unchanged)": "(без изменений)",
         "Save": "Сохранить",
         "Read installed apps": "Прочитать установленные приложения",
+        "Update the list from nbte.online": "Обновить список с nbte.online",
         "Community apps (NBTFoundry)": "Приложения сообщества (NBTFoundry)",
         "Made by other people; we have not tested them.": "Их сделали другие люди, мы не проверяли.",
         "From the author's release, signature checked in the car.": "Из релиза автора; подпись сверяет авто.",
@@ -433,6 +435,8 @@ function renderApps() {
         : t("Not paired with {host}:{port} yet (the \"Pair with App Installer\" step) — the SSH buttons remain.", where)) +
         (st.deck ? " — App Installer " + st.deck : "");
     $("refresh").disabled = busy || !st.paired;
+    $("fetch").hidden = !st.catalog_from;                   // a packages folder of one's own is not downloaded
+    $("fetch").disabled = busy;
 }
 
 function renderFoundry() {
@@ -519,6 +523,7 @@ $("ssh-save").onclick = async () => {
     api("/api/step", { id: "ssh", action: "check" });
 };
 $("refresh").onclick = () => api("/api/refresh");
+$("fetch").onclick = () => api("/api/fetch");
 $("unpair").onclick = () => confirm(t("Forget the pairing with this car?")) && api("/api/unpair");
 $("banner-x").onclick = () => api("/api/clear");
 $("lang").onclick = (e) => setLang(e.target.dataset.lang);
