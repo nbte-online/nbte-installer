@@ -1,5 +1,5 @@
-# A tag v* builds the installer for Windows, macOS (Apple silicon and Intel) and Linux with PyInstaller and
-# attaches the files to the GitHub release of that tag. The names do not carry the version, so
+# A tag v* builds the installer for Windows, macOS (Intel) and Linux with PyInstaller and puts the files into a draft
+# release of that tag. The Apple silicon file is built on the maintainer's Mac, which then publishes the draft. The names do not carry the version, so
 # https://github.com/nbte-online/nbte-installer/releases/latest/download/<name> always gives the newest one.
 name: release
 
@@ -18,7 +18,6 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, asset: nbte-installer-windows.zip }
-          - { os: macos-15, asset: nbte-installer-macos-arm64.zip }
           - { os: macos-15-intel, asset: nbte-installer-macos-x64.zip }
           - { os: ubuntu-22.04, asset: nbte-installer-linux-x64.tar.gz }
     runs-on: ${{ matrix.os }}
@@ -58,7 +57,7 @@ jobs:
 
   release:
     needs: build
-    # only with all four files: the new release becomes the latest one, and the links of the site point there
+    # a draft: published as the latest release only when the Apple silicon file is in too, the site links point there
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
@@ -73,6 +72,6 @@ jobs:
           ls -la out
           (cd out && sha256sum * > SHA256SUMS.txt)
           gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
-            gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" \
+            gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --draft --title "$GITHUB_REF_NAME" \
               --notes "Download the file for your system, unpack it and run nbte-installer. See README."
           gh release upload "$GITHUB_REF_NAME" out/* -R "$GITHUB_REPOSITORY" --clobber
