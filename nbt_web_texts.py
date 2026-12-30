@@ -275,6 +275,19 @@ _TEXTS = {
     "Після цього застосунки ставляться через App Installer на %s:%d, кожна зміна з Approve.": (
         "After that apps are installed through App Installer at %s:%d, every change with an Approve.",
         "После этого приложения ставятся через App Installer на %s:%d, каждое изменение с Approve."),
+    # themes built on the page (nbt_mytheme.py)
+    "У назві теми потрібна хоч одна латинська чи українська літера або цифра.": (
+        "The name of the theme needs at least one Latin or Ukrainian letter or a digit.",
+        "В названии темы нужна хотя бы одна латинская или украинская буква или цифра."),
+    "Назва теми задовга: до %d знаків латиницею (ж, х, ц, ч, ш - це два знаки, щ - чотири).": (
+        "The name of the theme is too long: up to %d Latin characters.",
+        "Название темы слишком длинное: до %d знаков латиницей (ж, х, ц, ч, ш - это два знака, щ - четыре)."),
+    "Тема не пройшла перевірку: %s": ("The theme did not pass the check: %s", "Тема не прошла проверку: %s"),
+    "Тема з назвою «%s» вже є серед наших. Назви свою інакше.": (
+        "A theme called \"%s\" is already among ours. Give yours another name.",
+        "Тема с названием «%s» уже есть среди наших. Назови свою иначе."),
+    "Тема завелика: %d МБ, а можна до %d МБ.": (
+        "The theme is too large: %d MB, the limit is %d MB.", "Тема слишком большая: %d МБ, а можно до %d МБ."),
 }
 
 TEXTS = {"en": {source: pair[0] for source, pair in _TEXTS.items()},

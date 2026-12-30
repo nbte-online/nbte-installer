@@ -6,7 +6,8 @@ const $ = (id) => document.getElementById(id);
 let since = -1, st = null, formFilled = false;
 // Add-ons (the lab's page) register here: body(action) -> extra fields of a step request, confirm(action) -> false
 // to cancel, render(st) after every render.
-const NBT = window.NBT = { hooks: [] };
+// page: "" while a step is shown, else the name of the page that stands in its place (theme_editor.js).
+const NBT = window.NBT = { hooks: [], page: "" };
 let cur = +(localStorage.getItem("nbt-step") || 0);
 
 // ---- languages ----
@@ -61,6 +62,8 @@ const TEXTS = {
         "in development": "у розробці",
         "The target is the emulator, not a car.": "Ціль — емулятор, не авто.",
         "Before writing to the car: engine running or a charger on the battery; keep the ignition on while it writes.": "Перед записом в авто: двигун працює або на АКБ зарядка, не вимикай запалювання, поки йде запис.",
+        "Install Browser and its engine (61 MB from GitHub) over SSH to {host}":
+            "Встановити Browser і його рушій (61 МБ з GitHub) через SSH на {host}",
         "Install {what} over SSH to {host}": "Встановити {what} через SSH на {host}",
         "Remove {what} over SSH from {host}": "Видалити {what} через SSH з {host}",
         "Install {what}": "Встановити {what}",
@@ -142,6 +145,8 @@ const TEXTS = {
         "in development": "в разработке",
         "The target is the emulator, not a car.": "Цель — эмулятор, не авто.",
         "Before writing to the car: engine running or a charger on the battery; keep the ignition on while it writes.": "Перед записью в авто: двигатель работает или на АКБ зарядка, не выключай зажигание, пока идёт запись.",
+        "Install Browser and its engine (61 MB from GitHub) over SSH to {host}":
+            "Установить Browser и его движок (61 МБ с GitHub) через SSH на {host}",
         "Install {what} over SSH to {host}": "Установить {what} через SSH на {host}",
         "Remove {what} over SSH from {host}": "Удалить {what} через SSH с {host}",
         "Install {what}": "Установить {what}",
@@ -262,7 +267,8 @@ function renderSteps() {
     ol.replaceChildren();
     st.steps.forEach((s, i) => {
         const [cls, sym] = s.unavailable ? NA : mark(s.check);
-        const li = el("li", { class: (i === cur ? "cur " : "") + (s.optional || s.unavailable ? "mute" : "") },
+        const li = el("li", {
+            class: (i === cur && !NBT.page ? "cur " : "") + (s.optional || s.unavailable ? "mute" : "") },
                       el("span", { class: "mark " + cls }, sym), " ", s.title);
         if (s.unavailable) li.title = t("Does not work in the emulator: {why}", { why: s.unavailable });
         li.onclick = () => go(i);
@@ -419,7 +425,9 @@ function renderApps() {
                    r.can_remove && st.deck),
                btn(t("Roll back"), () => confirmWrite(t("Roll back {what}", what)) && api("/api/app", { action: "rollback", name: r.name }),
                    r.can_rollback && st.deck),
-               btn(t("SSH: install"), () => confirmWrite(t("Install {what} over SSH to {host}", what)) &&
+               btn(t("SSH: install"), () => confirmWrite(t(r.name === "Browser"
+                   ? "Install Browser and its engine (61 MB from GitHub) over SSH to {host}"
+                   : "Install {what} over SSH to {host}", what)) &&
                    api("/api/app", {
                      action: "install", name: r.name, via: "ssh",
                      ...((r.looks || []).length ? { themes: chosenThemes(r).map((look) => look.id) } : {}),
@@ -470,6 +478,7 @@ function render() {
         $("ssh-host").value = st.ssh.host;                       // the ENET step fills the address in
     $("prog").hidden = !st.progress || !st.busy;
     if (st.progress) $("prog").value = (100 * st.progress[0]) / st.progress[1];
+    $("step").hidden = !!NBT.page;
     renderSteps();
     renderStep();
     renderApps();
@@ -478,6 +487,7 @@ function render() {
 }
 
 function go(i) {
+    NBT.page = "";
     cur = Math.max(0, Math.min(st.steps.length - 1, i));
     localStorage.setItem("nbt-step", cur);
     render();
@@ -533,6 +543,7 @@ window.addEventListener("message", (e) => {
     const local = ["127.0.0.1", "localhost"].includes(new URL(e.origin).hostname);
     if (local && e.data && e.data.type === "idrive-lang") setLang(e.data.lang);
 });
-Object.assign(NBT, { TEXTS, $, el, t, api, applyLang, stepAction, render: () => st && render(), state: () => st });
+Object.assign(NBT, { TEXTS, $, el, t, api, applyLang, stepAction, confirmWrite, token: TOKEN, lang: () => lang,
+                     render: () => st && render(), state: () => st });
 applyLang();
 poll();

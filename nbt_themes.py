@@ -35,17 +35,21 @@ def missing(session, catalog):
             if not nbt_eco.version_ok(installed_version(session, name), catalog[name]["version"])]
 
 
+def require_app(session, names, catalog, tr=str):
+    """AppError when the Themes app on the unit is absent or too old for these theme packages."""
+    version = installed_version(session, "Themes")
+    on_unit = {} if version is None else {"Themes": {"version": version, "backups": 0}}
+    if not all(nbt_eco.plan_install(name, catalog, on_unit, None)["ok"] for name in names):
+        raise nbt_apps.AppError(tr("Спершу встанови або онови застосунок Themes: ці теми працюють у ньому"))
+
+
 def install_missing(session, catalog, backup_root, progress=None, tr=str):
     """Installs what missing() lists and returns those names. Nothing is written when the Themes app on the unit is
     absent or too old for them, or when the partition has no room for all of them."""
     names = missing(session, catalog)
     if not names:
         return names
-    on_unit = {"Themes": {"version": installed_version(session, "Themes"), "backups": 0}}
-    if on_unit["Themes"]["version"] is None:
-        on_unit = {}
-    if not all(nbt_eco.plan_install(name, catalog, on_unit, None)["ok"] for name in names):
-        raise nbt_apps.AppError(tr("Спершу встанови або онови застосунок Themes: ці теми працюють у ньому"))
+    require_app(session, names, catalog, tr)
     need = sum(package_bytes(catalog[name]["dir"]) for name in names) + SPARE_BYTES
     free = nbt_engine.free_bytes(session, session.plugins_dir)
     if free < need:

@@ -36,6 +36,14 @@ def is_theme(name, meta):
     return name.startswith(THEME_PREFIX) and bool((meta or {}).get("theme"))
 
 
+def built_in_themes(cat):
+    """The theme packages of a catalog() whose looks the Themes app next to them brings itself: they stay in the
+    catalog for the cars that have them, a list offers them to nobody else."""
+    app = cat.get("Themes")
+    return {n for n, c in cat.items() if app and is_theme(n, c.get("meta")) and c.get("dir")
+            and nbt_eco.shipped_with(c["dir"], app["dir"])}
+
+
 # ---- catalog ---------------------------------------------------------------------------------------------------
 def _title(app_dir, name):
     xml = os.path.join(app_dir, name + ".xml")
@@ -150,7 +158,7 @@ def merge(cat, installed, show_all=False, env=None):
     """rows sorted: ours first, themes last. installed=None means not connected yet. env: capabilities seen on the spot
     (nbt_eco.env_from_info). Each row carries "needs": dependency lines from nbtapp.ini (nbt_eco.describe)."""
     rows = []
-    names = set(cat)
+    names = set(cat) - (built_in_themes(cat) - set(installed or {}))
     if installed is not None:
         names |= set(installed) if show_all else set(n for n in installed if n in OURS)
     themes = {n for n in cat if is_theme(n, cat[n].get("meta"))}
@@ -296,13 +304,15 @@ class SshBootstrap:
 
     def install(self, app, src_dir, backup_root, themes=None):
         """Writes the app folder, every file read back and compared. `themes`: the ids of the themes the owner wants;
-        files of the other ones are not sent, and the ones already on the car go once the new files are in place."""
+        files of the other ones are not sent, and the ones already on the car go once the new files are in place. A
+        theme this version does not bring any more is not in the owner's list: the car keeps it."""
         if not NAME_RE.match(app):
             raise AppError("bad app name %r" % app)
         names = sorted(n for n in os.listdir(src_dir) if os.path.isfile(os.path.join(src_dir, n))
                        and NAME_RE.match(n))
         if app not in names and not _runs_without_program(src_dir, names):
             raise AppError("%s has no %s binary" % (src_dir, app))
+        offered = {nbt_eco.theme_of(n) for n in names}
         if themes is not None:
             names = [n for n in names if not nbt_eco.theme_of(n) or nbt_eco.theme_of(n) in themes]
         dest = "%s/%s" % (self.plugins_dir, app)
@@ -328,14 +338,14 @@ class SshBootstrap:
                 self.run("chmod 755 %s" % _q(dest + "/" + n))
             self.log("  %-16s %7d bytes  verified (sha256 %s)" % (n, len(data), hashlib.sha256(data).hexdigest()[:12]))
         if themes is not None:
-            self._drop_themes(dest, themes)
+            self._drop_themes(dest, offered - set(themes))
         self.run("for s in /bin/sync /usr/bin/sync /proc/boot/sync; do test -x $s && $s && break; done; true")
         self.log("%s installed in %s. %s" % (app, dest, restart_note(app)))
 
-    def _drop_themes(self, dest, themes):
-        """Removes the theme files the owner did not choose; install() has just copied the whole folder here."""
+    def _drop_themes(self, dest, unwanted):
+        """Removes the files of the themes the owner did not choose; install() has just backed the folder up."""
         for n in self.listdir(dest):
-            if NAME_RE.match(n) and nbt_eco.theme_of(n) and nbt_eco.theme_of(n) not in themes:
+            if NAME_RE.match(n) and nbt_eco.theme_of(n) and nbt_eco.theme_of(n) in unwanted:
                 self.run("rm -f %s" % _q(dest + "/" + n))
                 self.log("  %-16s removed (theme not chosen)" % n)
 

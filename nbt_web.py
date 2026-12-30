@@ -41,9 +41,11 @@ import nbt_eco  # noqa: E402
 import nbt_engine  # noqa: E402
 import nbt_fetch  # noqa: E402
 import nbt_foundry  # noqa: E402
+import nbt_mytheme  # noqa: E402
 import nbt_netfind  # noqa: E402
 import nbt_themes  # noqa: E402
 import nbt_web_texts  # noqa: E402
+from nbte import theme_editor  # noqa: E402   (nbt_mytheme knows where the SDK is)
 
 WEB = os.path.join(HERE, "web")
 EMULATOR_HOST, EMULATOR_SSH_PORT = "127.0.0.1", 2222        # host forwards of tools/emu.py
@@ -52,7 +54,8 @@ ENET_HOST = nbt_netfind.HU_HOSTS[0]
 DEFAULT_USER, DEFAULT_PASS = "root", "ts&SK412"   # widely published NBT Evo defaults; editable on the page
 BACKUP_ROOT = os.path.join(os.path.expanduser("~"), "nbt-backup", "car-plugins")
 STATIC = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/ndk.js": "ndk.js",
-          "/style.css": "style.css", "/adapter-windows.svg": "adapter-windows.svg"}
+          "/style.css": "style.css", "/theme_file.js": "theme_file.js", "/theme_editor.js": "theme_editor.js",
+          "/adapter-windows.svg": "adapter-windows.svg"}
 CTYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css",
           ".svg": "image/svg+xml"}
 
@@ -60,8 +63,9 @@ CTYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=
 class State:
     """everything the page shows; one job (network work) at a time in a worker thread"""
 
-    def __init__(self, catalog_dir):
+    def __init__(self, catalog_dir, my_themes=nbt_mytheme.FOLDER):
         self.lock = threading.Lock()
+        self.my_themes, self.own = my_themes, {}     # the themes the person made on the page
         self.catalog_dir = catalog_dir
         self.remote = False                          # True: the catalog is the cache of our apps from nbte.online
         self.catalog = {}
@@ -79,8 +83,9 @@ class State:
 
     def read_catalog(self):
         """The app folders again. The cache holds only what nbte.online lists, so all of it is shown: an app that is
-        newer than this program must not be missing here."""
-        self.catalog = nbt_apps.catalog(self.catalog_dir, **({"names": None} if self.remote else {}))
+        newer than this program must not be missing here. The person's own themes stand beside them."""
+        self.own = nbt_mytheme.catalog(self.my_themes)
+        self.catalog = {**self.own, **nbt_apps.catalog(self.catalog_dir, **({"names": None} if self.remote else {}))}
 
     # ---- output ----
     def say(self, *a, **_k):
@@ -108,7 +113,7 @@ class State:
                     "foundry": foundry_rows(self.foundry, self.info, self.lang),
                     "base": list(BASE_APPS), "catalog_dir": self.catalog_dir,
                     "catalog_from": nbt_fetch.CLOUD if self.remote else None, "steps": steps,
-                    "emulator": self.emulator}
+                    "my_themes": nbt_mytheme.listing(self.own), "emulator": self.emulator}
 
     # ---- the head unit we talk to through Deck ----
     def deck_args(self, **kw):
@@ -224,12 +229,14 @@ def use_bundled_certificates():
 def self_check(cache):
     """--self-check: fetches every app of nbte.online and opens the files the program carries; no car, no page.
     The release build runs it, so a program that cannot show all the apps is not published. Returns the exit code."""
-    for name in ("index.html", "app.js"):
+    for name in STATIC.values():
         if not os.path.isfile(os.path.join(WEB, name)):
             print("missing: web/" + name)
             return 1
     for which in nbt_foundry.KEYS:
         nbt_foundry.key(which)
+    with tempfile.TemporaryDirectory() as folder:
+        nbt_mytheme.save(theme_editor.starter_zip(), folder, {})       # an own theme needs no internet
     failed = []
     try:
         nbt_fetch.sync(cache, failed=failed)
@@ -237,7 +244,7 @@ def self_check(cache):
     except nbt_fetch.FetchError as e:
         print("not fetched: %s" % e)
         return 1
-    state = State(cache)
+    state = State(cache, cache + "-no-own-themes")
     state.remote = True
     state.read_catalog()
     missing = [a["name"] for a in listed if a["name"] not in state.catalog]
@@ -362,6 +369,8 @@ def job_app(action, name, via, themes=None):
     the chosen themes of the Themes app, over SSH only (Deck installs a package whole)."""
     check_deps(action, name)
     if via == "ssh":
+        # Browser shows nothing without its engine: both go in one press, and a failed download leaves the unit alone
+        engine = nbt_engine.fetch(log=S.say, progress=dc.progress) if (action, name) == ("install", "Browser") else None
         s = nbt_apps.SshBootstrap(S.ssh["host"], S.ssh["user"], S.ssh["password"], int(S.ssh["port"]), log=S.say)
         s.connect()
         try:
@@ -369,7 +378,13 @@ def job_app(action, name, via, themes=None):
                 c = S.catalog.get(name) or {}
                 if not c:
                     raise nbt_apps.AppError(T("%s немає в %s") % (name, S.catalog_dir))
+                if nbt_apps.is_theme(name, c.get("meta")):
+                    nbt_themes.require_app(s, [name], S.catalog, T)
+                if engine:
+                    nbt_engine.check_space(s)
                 s.install(name, c["dir"], BACKUP_ROOT, themes)
+                if engine:
+                    nbt_engine.install(s, engine, BACKUP_ROOT, progress=dc.progress)
             elif action == "remove":
                 s.remove(name, BACKUP_ROOT)
             else:
@@ -395,11 +410,13 @@ def job_app(action, name, via, themes=None):
 
 
 def job_themes():
-    """All our separate themes the unit lacks or has in an older version, over one SSH session (nbt_themes)."""
+    """All our separate themes the unit lacks or has in an older version, over one SSH session (nbt_themes). The
+    person's own ones are installed one by one, from their page."""
+    ours = {name: entry for name, entry in S.catalog.items() if not entry.get("own")}
     session = nbt_apps.SshBootstrap(S.ssh["host"], S.ssh["user"], S.ssh["password"], int(S.ssh["port"]), log=S.say)
     session.connect()
     try:
-        names = nbt_themes.install_missing(session, S.catalog, BACKUP_ROOT, dc.progress, T)
+        names = nbt_themes.install_missing(session, ours, BACKUP_ROOT, dc.progress, T)
     finally:
         session.close()
     with S.lock:
@@ -716,9 +733,41 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path == "/api/state":
             if not self._authed():
                 return self._send(403, {"error": T("невірний ключ: відкрий адресу, яку надрукував nbt_web.py")})
-            q = dict(kv.split("=", 1) for kv in self.path.partition("?")[2].split("&") if "=" in kv)
-            return self._send(200, S.snapshot(int(q.get("since", "-1") or -1)))
+            return self._send(200, S.snapshot(int(self._query().get("since", "-1") or -1)))
+        if path in ("/api/theme-starter", "/api/my-theme"):
+            return self._send_theme(path, self._query())
         return self._send(404, {"error": T("не знайдено")})
+
+    def _query(self):
+        """The values after "?" of the address."""
+        return dict(pair.split("=", 1) for pair in self.path.partition("?")[2].split("&") if "=" in pair)
+
+    def _send_theme(self, path, q):
+        """What the theme page begins with: the starter theme in two colours, or the zip of an own theme."""
+        if not self._authed():
+            return self._send(403, {"error": T("невірний ключ: відкрий адресу, яку надрукував nbt_web.py")})
+        if path == "/api/theme-starter":
+            return self._send(200, theme_editor.parts(q.get("accent"), q.get("second")))
+        try:
+            return self._send(200, nbt_mytheme.source(q.get("app"), S.my_themes), "application/zip")
+        except (OSError, ValueError):
+            return self._send(404, {"error": T("не знайдено")})
+
+    def _save_theme(self):
+        """The zip of the theme page: checked, packed and put among the packages. Answers with the package name."""
+        size = int(self.headers.get("Content-Length") or 0)
+        if size > nbt_mytheme.ZIP_MAX:
+            for _part in range(0, min(size, 64 << 20), 1 << 20):       # a browser reads the answer only after sending
+                self.rfile.read(min(1 << 20, size - _part))
+            return self._send(413, {"error": T("Тема завелика: %d МБ, а можна до %d МБ.") % (
+                size >> 20, nbt_mytheme.ZIP_MAX >> 20)})
+        data = self.rfile.read(size)
+        try:
+            return self._send(200, {"app": keep_theme(data)})
+        except BusyError as error:
+            return self._send(409, {"error": T("зайнято: %s") % error})
+        except (nbt_apps.AppError, OSError) as error:
+            return self._send(400, {"error": str(error)})
 
     def _send_look(self, path):
         """/look/<App>/<picture>: the preview of a theme in the catalog; no other file of a package is served."""
@@ -734,6 +783,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self._lang()
         if not self._authed():
             return self._send(403, {"error": T("невірний ключ: відкрий адресу, яку надрукував nbt_web.py")})
+        if self.path == "/api/my-theme":
+            return self._save_theme()
         try:
             n = int(self.headers.get("Content-Length") or 0)
             body = json.loads(self.rfile.read(n) or b"{}") if n <= 65536 else {}
@@ -788,6 +839,27 @@ def rescan_catalog(_b):
         S.read_catalog()
 
 
+def not_busy():
+    """Own themes stay as they are while a job runs: it may be sending one of them to the car."""
+    if S.job:
+        raise BusyError(S.job)
+
+
+def keep_theme(data):
+    """Saves the zip of the theme page as a package of this computer; returns its name."""
+    not_busy()
+    app = nbt_mytheme.save(data, S.my_themes, S.catalog, T)
+    rescan_catalog(None)
+    return app
+
+
+def remove_my_theme(b):
+    """Deletes an own theme from this computer, not from the car."""
+    not_busy()
+    nbt_mytheme.remove(b["name"], S.my_themes)
+    rescan_catalog(None)
+
+
 def start_step(b):
     """One step of the setup wizard: 'check' or one of its actions."""
     sid, action = b["id"], b.get("action") or "check"
@@ -817,7 +889,8 @@ def start_app(b):
                  lambda: job_app(action, name, via, themes))
 
 
-SETTINGS = {"/api/target": set_target, "/api/ssh": set_ssh, "/api/clear": clear_banner, "/api/rescan": rescan_catalog}
+SETTINGS = {"/api/target": set_target, "/api/ssh": set_ssh, "/api/clear": clear_banner, "/api/rescan": rescan_catalog,
+            "/api/my-theme/remove": remove_my_theme}
 
 JOBS = {
     "/api/fetch": lambda _b: S.run(T("Застосунки з %s") % nbt_fetch.CLOUD, fetch_apps),
@@ -875,6 +948,8 @@ def main(argv=None):
     ap.add_argument("--self-check", action="store_true",
                     help="download the apps from nbte.online, check that all of them are listed, and exit")
     ap.add_argument("--deck-config", help="paired head units file (default ~/.config/nbtdeck/devices.json)")
+    ap.add_argument("--my-themes", default=nbt_mytheme.FOLDER,
+                    help="folder of the themes built on the page (default ~/nbt-backup/my-themes)")
     a = ap.parse_args(argv)
     use_bundled_certificates()
     if a.self_check:
@@ -882,7 +957,7 @@ def main(argv=None):
     if a.deck_config:
         dc.CONFIG = a.deck_config
     catalog = a.catalog or nbt_apps.find_catalog(HERE)
-    S = State(catalog or nbt_fetch.CACHE)
+    S = State(catalog or nbt_fetch.CACHE, a.my_themes)
     S.remote = not catalog                           # no packages here: our apps come from nbte.online
     S.read_catalog()
     if a.emulator:

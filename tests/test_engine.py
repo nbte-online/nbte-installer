@@ -5,12 +5,14 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import nbt_apps  # noqa: E402
 import nbt_engine  # noqa: E402
+import nbt_web  # noqa: E402
 from test_apps import FakeShellSSH  # noqa: E402
 
 DATA = b"\x7fELF engine " * 50000
@@ -92,6 +94,54 @@ class EngineTest(unittest.TestCase):
         with self.assertRaisesRegex(nbt_apps.AppError, "install the app first"):
             self.install(client)
         self.assertFalse([c for c in client.log if c.startswith("cat > ")])
+
+    def test_space_is_asked_before_the_app_is_written(self):
+        self.addCleanup(setattr, nbt_engine, "KEEP_FREE", nbt_engine.KEEP_FREE)
+        nbt_engine.KEEP_FREE = 1 << 60
+        ssh = nbt_apps.SshBootstrap("hu", "root", "pw", log=self.lines.append)
+        ssh.client = FakeShellSSH()
+        with self.assertRaisesRegex(nbt_apps.AppError, "not enough space"):
+            nbt_engine.check_space(ssh, ENGINE, str(self.unit))       # the folder is not there yet
+        self.unit.mkdir()
+        (self.unit / ENGINE["file"]).write_bytes(DATA)
+        nbt_engine.check_space(ssh, ENGINE, str(self.unit))           # the engine is there: no room needed
+
+    def test_browser_over_ssh_brings_its_engine(self):
+        steps = []
+
+        class Unit:
+            def __init__(self, *_a, **_k):
+                pass
+
+            def connect(self):
+                steps.append("connect")
+
+            def install(self, name, *_a):
+                steps.append(name)
+
+            def close(self):
+                steps.append("close")
+
+        def fetch(**_k):
+            steps.append("fetch")
+            return "engine"
+        catalog = {n: {"dir": "/x", "version": "1"} for n in ("Browser", "Weather")}
+        state = mock.Mock(catalog=catalog, ssh={"host": "hu", "user": "root", "password": "", "port": 22})
+        with mock.patch.object(nbt_apps, "SshBootstrap", Unit), mock.patch.object(nbt_web, "S", state), \
+                mock.patch.object(nbt_web, "check_deps"), mock.patch.object(nbt_web, "done"), \
+                mock.patch.object(nbt_engine, "fetch", fetch), \
+                mock.patch.object(nbt_engine, "check_space", lambda *_a: steps.append("space")), \
+                mock.patch.object(nbt_engine, "install", lambda *_a, **_k: steps.append("engine")):
+            nbt_web.job_app("install", "Browser", "ssh")
+            self.assertEqual(steps, ["fetch", "connect", "space", "Browser", "engine", "close"])
+            steps.clear()
+            nbt_web.job_app("install", "Weather", "ssh")
+            self.assertEqual(steps, ["connect", "Weather", "close"])
+            steps.clear()
+            with mock.patch.object(nbt_engine, "fetch", side_effect=nbt_apps.AppError("offline")), \
+                    self.assertRaisesRegex(nbt_apps.AppError, "offline"):
+                nbt_web.job_app("install", "Browser", "ssh")
+            self.assertEqual(steps, [])                       # no download: the unit is not touched
 
     def test_free_space_of_a_qnx_df(self):
         class Unit:

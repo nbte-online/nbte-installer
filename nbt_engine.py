@@ -141,6 +141,13 @@ def _need_space(ssh, folder, size):
             "; engines already in %s: %s" % (folder, ", ".join(old)) if old else ""))
 
 
+def check_space(ssh, engine=None, folder=ENGINE_DIR):
+    """AppError when the engine is not on the unit yet and has no room there: asked before the app is written."""
+    e = engine or ENGINE
+    if not ssh.exists("%s/%s" % (folder, e["file"])):
+        _need_space(ssh, folder if ssh.exists(folder) else folder.rsplit("/", 1)[0], e["bytes"])
+
+
 def install(ssh, path, backups, progress=None, engine=None, folder=ENGINE_DIR):
     """The engine file at path (from fetch) -> folder on the unit, then engine.conf points the Browser at it."""
     e = engine or ENGINE

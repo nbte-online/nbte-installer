@@ -270,6 +270,45 @@ class SshBootstrapTest(unittest.TestCase):
         (copy,) = os.listdir(self.bk)
         self.assertIn("a--base.theme", os.listdir(os.path.join(self.bk, copy)))
 
+    def test_a_theme_the_new_version_does_not_bring_stays_on_the_car(self):
+        """It is not in the list the owner ticks, so nobody asked to remove it; it may be the one in use."""
+        dest = os.path.join(self.car, "Deck")
+        s = self.boot(FakeShellSSH())
+        for name in ("old--base.theme", "old--pictures.tar", "a--base.theme"):
+            with open(os.path.join(self.app, name), "w") as fh:
+                fh.write(name)
+        s.install("Deck", self.app, self.bk, ["old", "a"])
+        for name in ("old--base.theme", "old--pictures.tar"):
+            os.remove(os.path.join(self.app, name))
+        with open(os.path.join(self.app, "b--ice.theme"), "w") as fh:
+            fh.write("title\tB ice\n")
+        s.install("Deck", self.app, self.bk, ["b"])
+        self.assertEqual([n for n in sorted(os.listdir(dest)) if "--" in n],
+                         ["b--ice.theme", "old--base.theme", "old--pictures.tar"])
+
+    def test_a_theme_package_the_themes_app_covers_is_offered_only_where_it_is_installed(self):
+        cat = tempfile.mkdtemp(dir=self.src)
+        for app, theme, files in (("Themes", "", ("gold--base.theme", "amber--ice.theme")),
+                                  ("Theme_gold", "gold", ("gold--base.theme",)),
+                                  ("Theme_amber", "amber", ("amber--base.theme", "amber--ice.theme"))):
+            folder = os.path.join(cat, app)
+            os.mkdir(folder)
+            for name in files:
+                with open(os.path.join(folder, name), "w") as fh:
+                    fh.write("title\t%s\npreview\ta.png\n" % name.split(".")[0])
+            with open(os.path.join(folder, "nbtapp.ini"), "w") as fh:
+                fh.write("title=%s\n%s" % (app, "theme=%s\nheadless=yes\n" % theme if theme else "headless=yes\n"))
+            with open(os.path.join(folder, "version.txt"), "w") as fh:
+                fh.write("1.0\n")
+        found = nbt_apps.catalog(cat, None)
+        self.assertEqual(nbt_apps.built_in_themes(found), {"Theme_gold"})
+        car = {"Themes": {"version": "1.0", "backups": 0, "gone": False}}
+        self.assertEqual({r["name"] for r in nbt_apps.merge(found, car)}, {"Themes", "Theme_amber"})
+        car["Theme_gold"] = dict(car["Themes"])
+        self.assertEqual({r["name"] for r in nbt_apps.merge(found, car)}, {"Themes", "Theme_amber", "Theme_gold"})
+        words = {row["id"]: row["title"] for row in nbt_apps.nbt_eco.themes(os.path.join(cat, "Themes"))}
+        self.assertEqual(words["amber"], "amber--ice")           # no base there: the words of the variant
+
     def test_a_package_with_one_theme_needs_no_program(self):
         source = os.path.join(self.src, "Theme_amber")
         os.makedirs(source)

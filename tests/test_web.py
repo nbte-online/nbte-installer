@@ -60,7 +60,8 @@ class WebTest(unittest.TestCase):
         self.http = free_tcp_port()
         self.web = subprocess.Popen([sys.executable, self.SERVER, "--no-browser",
                                      "--port", str(self.http), "--catalog", self.cat,
-                                     "--deck-config", os.path.join(self.tmp, "devices.json")],
+                                     "--deck-config", os.path.join(self.tmp, "devices.json"),
+                                     "--my-themes", os.path.join(self.tmp, "my-themes")],
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=self.server_env())
         line = self.web.stdout.readline()
         m = re.search(r"#(\S+)", line)

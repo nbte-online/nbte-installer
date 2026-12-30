@@ -44,6 +44,7 @@ def source_texts():
     texts = list(worded_calls(os.path.join(INST, "nbt_web.py"), "T"))
     texts += worded_calls(os.path.join(INST, "nbt_eco.py"), "tr")
     texts += worded_calls(os.path.join(INST, "nbt_themes.py"), "tr")
+    texts += worded_calls(os.path.join(INST, "nbt_mytheme.py"), "tr")
     texts += list(nbt_web.ACTION_UA.values())
     texts += nbt_eco.ENV.values()
     for step in nbt_web.STEPS:
@@ -86,7 +87,7 @@ class WordingTest(unittest.TestCase):
     def setUp(self):
         self.saved = nbt_web.S
         self.scratch = tempfile.TemporaryDirectory()
-        nbt_web.S = nbt_web.State(self.scratch.name)
+        nbt_web.S = nbt_web.State(self.scratch.name, os.path.join(self.scratch.name, "my-themes"))
 
     def tearDown(self):
         nbt_web.S = self.saved
@@ -177,6 +178,27 @@ class PageTextsTest(unittest.TestCase):
         self.assertIn('"idrive-lang"', self.script)
         for lang in ("en", "uk", "ru"):
             self.assertIn('data-lang="%s"' % lang, self.markup)
+
+    def test_every_text_of_the_theme_page_has_both_languages(self):
+        script = read(os.path.join(WEB, "theme_editor.js"))
+        word = r'"((?:[^"\\]|\\.)*)"'
+        table, rest = script.split("const ROLES = [", 1)
+        texts = {source: (uk, ru) for source, uk, ru in
+                 re.findall(r"%s:\s*\[\s*%s,\s*%s\]" % (word, word, word), table)}
+        self.assertGreater(len(texts), 60)
+        used = set(re.findall(r"\bt\(" + word, rest)) | set(re.findall(r'\[\s*"(?:ok|warn|bad|)",\s*' + word, rest))
+        used |= set(re.findall(r'"[a-z]+\.[a-z.]+": ' + word, rest))
+        self.assertEqual(sorted(used - set(texts) - {""}), [])
+        self.assertEqual([source for source in texts if '"%s"' % source not in rest], [])
+        for source, (uk, ru) in texts.items():
+            self.assertIsNone(CYRILLIC.search(source))
+            self.assertIsNone(UKRAINIAN_ONLY.search(ru), ru)
+            for text in (uk, ru):
+                self.assertEqual(sorted(re.findall(r"\{\w+\}", text)), sorted(re.findall(r"\{\w+\}", source)), source)
+
+    def test_the_theme_page_offers_every_picture_of_a_theme(self):
+        script = read(os.path.join(WEB, "theme_editor.js"))
+        self.assertEqual([role for role in nbt_web.theme_editor.theme_package.ROLES if '"%s"' % role not in script], [])
 
 
 if __name__ == "__main__":

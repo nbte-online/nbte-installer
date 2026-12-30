@@ -18,7 +18,7 @@
 <div id="code" class="code" hidden>Pairing code <b id="code-num"></b><br><small>Press Approve on iDrive only if it shows the same code.</small></div>
 
 <div class="wizard">
-  <nav><ol id="steps"></ol></nav>
+  <nav><ol id="steps"></ol><button id="my-theme-open" hidden></button></nav>
 
   <main>
     <section id="step">
@@ -66,6 +66,7 @@
         <button id="next">Next →</button>
       </div>
     </section>
+    <section id="my-theme" hidden></section>
 
     <section>
       <h2>Log</h2>
@@ -74,5 +75,6 @@
   </main>
 </div>
 <script src="app.js"></script>
+<script type="module" src="theme_editor.js"></script>
 </body>
 </html>

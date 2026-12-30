@@ -31,7 +31,7 @@ jobs:
         shell: bash
         run: |
           python -m pip install -r requirements.txt pyinstaller
-          python -m PyInstaller --onefile --name nbte-installer --collect-data certifi \
+          python -m PyInstaller --onefile --name nbte-installer --collect-data certifi --paths vendor \
             --add-data "web${{ runner.os == 'Windows' && ';' || ':' }}web" \
             --add-data "nbtf-keys${{ runner.os == 'Windows' && ';' || ':' }}nbtf-keys" nbt_web.py
       - name: Smoke test

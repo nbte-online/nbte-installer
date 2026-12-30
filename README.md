@@ -52,6 +52,10 @@ A `packages/` folder next to `nbt_web.py` or `--catalog DIR` takes priority.
    Below is **Community apps (NBTFoundry)**: apps by other people, not tested by us, downloaded from their release
    (needs App Installer 1.4.0 or newer; NBT Manager goes on first).
 
+**Build your own theme** (the last entry of the menu, `nbt_mytheme.py`): two colours are enough for a whole theme,
+pictures are optional and cut to size by the program. The page shows a preview, keeps your themes on this computer,
+installs one over SSH or through App Installer, or saves it as a file for nbte.online. The unit needs Themes 0.3.4 or newer.
+
 Every write over SSH: backup of the old file (`~/nbt-backup`) → write → sha256 read-back → rename.
 
 Part of [nbte.online](https://nbte.online). Opening SSH on the unit is the owner's job: nothing here bypasses BMW

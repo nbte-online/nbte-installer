@@ -131,7 +131,8 @@ def looks(app_dir):
 
 def themes(app_dir):
     """The themes of an app folder an install can leave out: id, title, about, preview and size of each. The files of a
-    theme all begin with its id and two dashes; its variants belong to it."""
+    theme all begin with its id and two dashes; its variants belong to it. The words are those of the base, or of the
+    first variant when the app ships only some of them (Themes: Contour ice)."""
     found = {}
     try:
         names = sorted(n for n in os.listdir(app_dir) if "--" in n)
@@ -141,9 +142,18 @@ def themes(app_dir):
         theme_id, _dashes, rest = name.partition("--")
         row = found.setdefault(theme_id, {"id": theme_id, "title": "", "about": "", "preview": "", "bytes": 0})
         row["bytes"] += os.path.getsize(os.path.join(app_dir, name))
-        if rest == "base.theme":
+        if rest == "base.theme" or (rest.endswith(".theme") and not row["title"]):
             row.update(_look(os.path.join(app_dir, name)) or {})
     return [row for row in found.values() if row["title"]]
+
+
+def shipped_with(pack_dir, app_dir):
+    """True when an app folder has every look of a theme package: nobody needs the package besides."""
+    try:
+        looks_of = [{n for n in os.listdir(d) if n.endswith(".theme")} for d in (pack_dir, app_dir)]
+    except OSError:
+        return False
+    return bool(looks_of[0]) and looks_of[0] <= looks_of[1]
 
 
 def theme_of(name):

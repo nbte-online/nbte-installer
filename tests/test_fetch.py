@@ -151,7 +151,7 @@ class FetchTest(unittest.TestCase):
         """HudTach was missing in 0.1.0: the names were fixed in the program (nbte-hudtach issue 1)."""
         self.site.add(make_app(self.src, "BrandNew", "1.0.0"), "BrandNew")
         self.sync()
-        state = nbt_web.State(self.cache)
+        state = nbt_web.State(self.cache, os.path.join(self.cache, "my-themes"))
         self.assertNotIn("BrandNew", state.catalog)                  # a packages folder: third-party stays out
         state.remote = True
         state.read_catalog()

@@ -30,7 +30,7 @@ class AdapterCardTest(unittest.TestCase):
     def setUp(self):
         self.scratch = tempfile.TemporaryDirectory()
         self.addCleanup(self.scratch.cleanup)
-        state = nbt_web.State(self.scratch.name)
+        state = nbt_web.State(self.scratch.name, os.path.join(self.scratch.name, "my-themes"))
         self.prompts = []
         self.granted = True
         for target, name, value in (
